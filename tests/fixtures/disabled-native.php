@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+use Componenta\Image\Processing\Exception\ImageProcessingException;
+use Componenta\Image\Processing\GdProcessor;
+use Componenta\Image\Processing\ImageProcessingOptions;
+
+require dirname(__DIR__, 2) . '/vendor/autoload.php';
+
+$source = $argv[1];
+$target = $argv[2];
+$raw = base64_decode($argv[3], true);
+if ($raw === false) {
+    throw new RuntimeException('Invalid fixture.');
+}
+
+$support = GdProcessor::supports($source, [$source], $target);
+try {
+    $result = GdProcessor::process($raw, new ImageProcessingOptions($target, [$source], $target === 'image/png' ? 6 : 82));
+    $outcome = $result !== '' ? 'success' : 'empty';
+} catch (ImageProcessingException) {
+    $outcome = 'processing-error';
+} catch (Throwable $error) {
+    $outcome = $error::class;
+}
+echo json_encode([$support, $outcome], JSON_THROW_ON_ERROR);
