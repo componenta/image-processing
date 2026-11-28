@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use Componenta\Image\Processing\Exception\ImageProcessingException;
 use Componenta\Image\Processing\Exception\ImageProcessingExceptionInterface;
-use Componenta\Image\Processing\GdProcessor;
 use Componenta\Image\Processing\ImageEncodingOptionsInterface;
 use Componenta\Image\Processing\ImageProcessingLimits;
 use Componenta\Image\Processing\ImageProcessingOptions;
@@ -54,17 +52,12 @@ final class TestRasterProcessor implements ImageProcessorInterface
     }
 }
 
-test('the generic request permits MIME types outside the GD format set', function (): void {
+test('the generic request permits MIME types without a fixed codec set', function (): void {
     $options = new ImageProcessingOptions('image/jxl', ['image/tiff', 'image/heic']);
     expect($options->targetMimeType)->toBe('image/jxl')
         ->and($options->allowedSourceMimeTypes)->toBe(['image/tiff', 'image/heic'])
         ->and($options->encodingOptions)->toBeNull();
 
-    $processor = new GdProcessor();
-    expect($processor)->toBeInstanceOf(ImageProcessorInterface::class);
-    expect($processor->supports('image/tiff', 'image/jxl'))->toBeFalse();
-    expect(fn() => $processor->process('not GD data', $options))
-        ->toThrow(ImageProcessingException::class, 'Unsupported GD target image format');
 });
 
 test('a new processor and its encoding settings need no changes to the core format list', function (): void {
@@ -88,17 +81,6 @@ test('a new processor and its encoding settings need no changes to the core form
     }
 });
 
-test('GD rejects foreign encoding configuration even for its own target format', function (): void {
-    $encoding = new class implements ImageEncodingOptionsInterface {
-        public string $targetMimeType {
-            get => 'image/png';
-        }
-    };
-    $options = new ImageProcessingOptions($encoding, ['image/png']);
-    expect(fn() => (new GdProcessor())->process('unused', $options))
-        ->toThrow(ImageProcessingException::class, 'Encoding options are not supported');
-});
-
 test('the common options validate MIME syntax, not codec support', function (string $mime): void {
     expect(fn() => new ImageProcessingOptions($mime, ['image/png']))
         ->toThrow(InvalidArgumentException::class);
@@ -106,9 +88,9 @@ test('the common options validate MIME syntax, not codec support', function (str
         ->toThrow(InvalidArgumentException::class);
 })->with(['image/*', 'text/plain', 'image/PNG', 'image/png; charset=x', 'image/png ', "image/png\n", 'image/', 'image/-invalid']);
 
-test('the processor interface and generic options work without GD functions', function (): void {
+test('the processor interface and generic options work without native image extensions', function (): void {
     $script = __DIR__ . '/fixtures/no-gd-contract.php';
-    $command = escapeshellarg(PHP_BINARY) . ' -n -d disable_functions=imagetypes,imagecreatefromstring ' . escapeshellarg($script);
+    $command = escapeshellarg(PHP_BINARY) . ' -n ' . escapeshellarg($script);
     $output = [];
     $exit = 1;
     exec($command . ' 2>&1', $output, $exit);

@@ -17,11 +17,11 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: gd, exif
+          extensions: :gd, :exif
           coverage: none
           tools: composer:v2
+      - run: php -r 'if (extension_loaded("gd") || extension_loaded("exif")) { exit(1); }'
       - run: composer validate --strict
       - run: composer install --no-interaction --prefer-dist
-      - run: find src tests benchmarks -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: find src tests -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: composer check
-      - run: composer bench -- --iterations=1 --revs=1
