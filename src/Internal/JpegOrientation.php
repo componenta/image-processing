@@ -61,15 +61,15 @@ final class JpegOrientation
         }
         $short = $order === 'II' ? 'v' : 'n';
         $long = $order === 'II' ? 'V' : 'N';
-        if (unpack($short . 'magic', $tiff, 2)['magic'] !== 42) {
+        if (self::unsignedField($short, $tiff, 2) !== 42) {
             throw new ImageProcessingException('Invalid JPEG EXIF TIFF header.');
         }
 
-        $offset = unpack($long . 'offset', $tiff, 4)['offset'];
+        $offset = self::unsignedField($long, $tiff, 4);
         if ($offset < 8 || $offset > $size - 6) {
             throw new ImageProcessingException('Invalid JPEG EXIF IFD0 offset.');
         }
-        $count = unpack($short . 'count', $tiff, $offset)['count'];
+        $count = self::unsignedField($short, $tiff, $offset);
         $offset += 2;
         // Each directory entry occupies 12 bytes; the four-byte next-IFD
         // pointer must also fit. No allocation depends on a declared count.
@@ -79,22 +79,32 @@ final class JpegOrientation
 
         $hasOrientation = false;
         for ($index = 0; $index < $count; ++$index, $offset += 12) {
-            if (unpack($short . 'tag', $tiff, $offset)['tag'] !== 0x0112) {
+            if (self::unsignedField($short, $tiff, $offset) !== 0x0112) {
                 continue;
             }
             if ($hasOrientation) {
                 throw new ImageProcessingException('Duplicate JPEG EXIF orientation tag.');
             }
             $hasOrientation = true;
-            if (unpack($short . 'type', $tiff, $offset + 2)['type'] !== 3
-                || unpack($long . 'count', $tiff, $offset + 4)['count'] !== 1) {
+            if (self::unsignedField($short, $tiff, $offset + 2) !== 3
+                || self::unsignedField($long, $tiff, $offset + 4) !== 1) {
                 throw new ImageProcessingException('Invalid JPEG EXIF orientation tag type or count.');
             }
-            $value = unpack($short . 'orientation', $tiff, $offset + 8)['orientation'];
+            $value = self::unsignedField($short, $tiff, $offset + 8);
             if ($value < 1 || $value > 8) {
                 throw new ImageProcessingException('Invalid JPEG orientation.');
             }
         }
+    }
+
+    /** @throws ImageProcessingException */
+    private static function unsignedField(string $format, string $tiff, int $offset): int
+    {
+        $value = unpack($format . 'value', $tiff, $offset)['value'] ?? null;
+        if (!is_int($value) || $value < 0) {
+            throw new ImageProcessingException('Unsupported JPEG EXIF integer field.');
+        }
+        return $value;
     }
 
     private static function exifPayload(string $raw): ?string
