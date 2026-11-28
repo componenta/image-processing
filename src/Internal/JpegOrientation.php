@@ -49,33 +49,39 @@ final class JpegOrientation
         $size = strlen($raw);
         // Skip SOI, then walk segment lengths without inspecting compressed pixels.
         $offset = 2;
+        $tiff = null;
         while ($offset < $size && $raw[$offset] === "\xff") {
             do {
                 ++$offset;
             } while ($offset < $size && $raw[$offset] === "\xff");
             if ($offset >= $size) {
-                return null;
+                break;
             }
             $marker = ord($raw[$offset++]);
             if ($marker === 0xda || $marker === 0xd9) {
-                return null;
+                break;
             }
             if ($marker === 0x01 || ($marker >= 0xd0 && $marker <= 0xd7)) {
                 continue;
             }
             if ($size - $offset < 2) {
-                return null;
+                break;
             }
             $length = ord($raw[$offset]) * 256 + ord($raw[$offset + 1]);
             if ($length < 2 || $length > $size - $offset) {
-                return null;
+                break;
             }
             if ($marker === 0xe1 && $length >= 8 && substr($raw, $offset + 2, 6) === "Exif\0\0") {
-                return substr($raw, $offset + 8, $length - 8);
+                // APP1 also carries unrelated formats (e.g. XMP). Only a second
+                // actual Exif attribute segment makes orientation ambiguous.
+                if ($tiff !== null) {
+                    throw new ImageProcessingException('Duplicate JPEG EXIF attribute segment.');
+                }
+                $tiff = substr($raw, $offset + 8, $length - 8);
             }
             $offset += $length;
         }
 
-        return null;
+        return $tiff;
     }
 }
