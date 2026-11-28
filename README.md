@@ -1,0 +1,55 @@
+# Image Processing
+
+Shared, byte-oriented GD processing for static JPEG, PNG, WebP, AVIF and BMP input. Encodes JPEG, PNG, WebP and AVIF when the native codec is available. No dependency on DI, HTTP streams, the MIME detector, compressor or converter.
+
+## Installation
+
+`composer require componenta/image-processing`
+
+PHP 8.4+ with GD and EXIF extensions.
+
+## Usage
+
+```php
+use Componenta\Image\Processing\GdProcessor;
+use Componenta\Image\Processing\ImageProcessingOptions;
+
+$result = GdProcessor::process($bytes, new ImageProcessingOptions('image/webp', ['image/jpeg', 'image/png'], 82));
+```
+
+## API
+
+### GdProcessor::process(string $raw, ImageProcessingOptions $options, ImageProcessingLimits $limits = new ImageProcessingLimits()): string
+
+Processes complete image bytes. The source must be on the allowlist; the signature, decoded geometry and encoded output are checked. Applies JPEG orientation, handles transparency and rejects unsupported animated or lossy-to-represent input features. Returns newly encoded bytes, never the original as a size-based fallback. Throws `Exception\ImageProcessingException` for unsupported or failed processing and limit violations.
+
+### GdProcessor::supports(string $source, array $allowed, string $target): bool
+
+Checks native availability and the canonical source allowlist. This is a capability check, not a validation of image content. Source MIME aliases are accepted. Target must be canonical.
+
+### ImageProcessingOptions
+
+Constructor arguments:
+
+- `targetMimeType`: canonical JPEG, PNG, WebP or AVIF MIME type.
+- `allowedSourceMimeTypes`: nonempty list of canonical source MIME types (also BMP).
+- `quality`: 0–100 for lossy encoders, 0–9 for PNG compression.
+- `avifSpeed`: null (native default) or 0–10 for AVIF only.
+
+Invalid options throw `InvalidArgumentException`.
+
+### ImageProcessingLimits
+
+Constructor arguments: `maxInputBytes` (33,554,432), `maxPixels` (16,000,000), `maxWidth` (8192), `maxHeight` (8192), `maxOutputBytes` (67,108,864). All must be positive. Limits do not bound the native codec's full memory or CPU use.
+
+### MimeTypeAliases::normalize(string $mimeType): string
+
+Normalizes recognized aliases and ASCII case/edge spaces. This is not general MIME validation.
+
+Classes under `Internal` are not supported public API. File and stream acquisition, operation-specific options and error translation belong to callers.
+
+## Development
+
+`composer check` runs Pest and PHPStan; `composer bench` runs PHPBench. CI targets PHP 8.4 and 8.5.
+
+MIT license.
