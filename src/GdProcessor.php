@@ -8,6 +8,7 @@ use Componenta\Image\Processing\Exception\ImageProcessingException;
 use GdImage;
 use Componenta\Image\Processing\Internal\AvifStructure;
 use Componenta\Image\Processing\Internal\EncodedOutput;
+use Componenta\Image\Processing\Internal\GdCapabilities;
 use Componenta\Image\Processing\Internal\JpegOrientation;
 use Componenta\Image\Processing\Internal\JpegStructure;
 use Componenta\Image\Processing\Internal\PngStructure;
@@ -23,19 +24,8 @@ final class GdProcessor
     {
         $source = MimeTypeAliases::normalize($source);
 
-        $encoder = match ($target) {
-            'image/jpeg' => 'imagejpeg',
-            'image/png' => 'imagepng',
-            'image/webp' => 'imagewebp',
-            'image/avif' => 'imageavif',
-            default => null,
-        };
-
-        return $encoder !== null
-            && in_array($source, $allowed, true)
-            && self::available($source)
-            && self::available($target)
-            && function_exists($encoder);
+        return in_array($source, $allowed, true)
+            && GdCapabilities::supports($source, $target);
     }
 
     /**
@@ -199,23 +189,6 @@ final class GdProcessor
         }
 
         return false;
-    }
-
-    private static function available(string $mime): bool
-    {
-        if (!function_exists('imagetypes') || !function_exists('imagecreatefromstring')) {
-            return false;
-        }
-        $flag = match ($mime) {
-            'image/jpeg' => IMG_JPG,
-            'image/png' => IMG_PNG,
-            'image/webp' => IMG_WEBP,
-            'image/avif' => defined('IMG_AVIF') ? IMG_AVIF : 0,
-            'image/bmp' => IMG_BMP,
-            default => 0,
-        };
-
-        return $flag !== 0 && (imagetypes() & $flag) !== 0;
     }
 
     /** @throws ImageProcessingException */

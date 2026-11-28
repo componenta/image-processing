@@ -25,7 +25,7 @@ Processes complete image bytes. The source must be on the allowlist; the signatu
 
 ### GdProcessor::supports(string $source, array $allowed, string $target): bool
 
-Checks native availability and the canonical source allowlist. This is a capability check, not a validation of image content. Source MIME aliases are accepted. Target must be canonical.
+Checks native codec and required PHP operation availability (including disabled functions) for the entire supported source/target pair, and the canonical source allowlist. This is a capability check, not a validation of image content. Source MIME aliases are accepted. Target must be canonical.
 
 ### ImageProcessingOptions
 
