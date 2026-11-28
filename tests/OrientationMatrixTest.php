@@ -86,3 +86,15 @@ test('malformed EXIF and invalid orientation remain rejected', function (string 
     }
     expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/jpeg'], 6)))->toThrow(ImageProcessingException::class);
 })->with(['invalid orientation', 'invalid TIFF alignment']);
+
+
+test('JPEG rejects ambiguous duplicate EXIF metadata rather than choosing an arbitrary orientation', function (bool $littleEndian, bool $sameOrientation): void {
+    $source = processingOrientationFixture(1, $littleEndian);
+    $second = processingOrientationFixture($sameOrientation ? 1 : 6, !$littleEndian);
+    $length = unpack('nlength', $second, 4)['length'];
+    $segment = substr($second, 2, $length + 2);
+    $source = substr_replace($source, $segment, 4 + unpack('nlength', $source, 4)['length'], 0);
+    expect(getimagesizefromstring($source)['mime'])->toBe('image/jpeg');
+    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/jpeg'], 6)))
+        ->toThrow(ImageProcessingException::class, 'Duplicate JPEG EXIF');
+})->with([true, false])->with([true, false]);
