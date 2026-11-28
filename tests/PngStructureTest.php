@@ -7,6 +7,12 @@ use Componenta\Image\Processing\GdProcessor;
 use Componenta\Image\Processing\ImageProcessingOptions;
 use Componenta\Image\Processing\Internal\EncodedOutput;
 
+function pngStructureFixture(): string
+{
+    $image = imagecreatetruecolor(12, 8);
+    return EncodedOutput::capture(static fn(): bool => imagepng($image));
+}
+
 function processingPngChunk(string $type, string $data): string
 {
     return pack('N', strlen($data)) . $type . $data . hash('crc32b', $type . $data, true);
@@ -18,7 +24,7 @@ function processingPngFrameControl(): string
 }
 
 test('PNG rejects animation chunks even outside the normal APNG order', function (string $type, string $placement): void {
-    $source = processingPng();
+    $source = pngStructureFixture();
     $payload = match ($type) {
         'acTL' => pack('N2', 2, 0),
         'fcTL' => processingPngFrameControl(),
@@ -38,7 +44,7 @@ test('PNG rejects animation chunks even outside the normal APNG order', function
 ]);
 
 test('PNG rejects damaged chunk framing after image data and permits complete ancillary chunks', function (): void {
-    $source = processingPng();
+    $source = pngStructureFixture();
     $prefix = substr($source, 0, -12);
     $options = new ImageProcessingOptions('image/png', ['image/png'], 6);
     $iend = processingPngChunk('IEND', '');
@@ -55,7 +61,7 @@ test('PNG rejects damaged chunk framing after image data and permits complete an
 });
 
 test('PNG preserves support for valid data with bytes after the completed image', function (): void {
-    $raw = processingPng() . 'trailing data';
+    $raw = pngStructureFixture() . 'trailing data';
     $output = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png'], 6));
     expect(getimagesizefromstring($output)['mime'])->toBe('image/png');
 });

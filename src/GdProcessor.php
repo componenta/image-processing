@@ -10,6 +10,7 @@ use Componenta\Image\Processing\Internal\AvifStructure;
 use Componenta\Image\Processing\Internal\EncodedOutput;
 use Componenta\Image\Processing\Internal\JpegOrientation;
 use Componenta\Image\Processing\Internal\JpegStructure;
+use Componenta\Image\Processing\Internal\PngStructure;
 use Componenta\Image\Processing\Internal\WebpStructure;
 
 /** GD-backed processing of static raster image bytes. */
@@ -77,9 +78,12 @@ final class GdProcessor
         if ($mime === 'image/jpeg') {
             JpegStructure::assertComplete($raw);
         }
-        self::assertStatic($raw, $mime, $mime === $target ? 8 : ($info['bits'] ?? 8));
-        if ($mime === 'image/png' && $target === 'image/png' && ($info['bits'] ?? 8) > 8) {
-            throw new ImageProcessingException('GD cannot preserve the bit depth of this PNG.');
+        if ($mime === 'image/png') {
+            PngStructure::assertSupported($raw, preserveBitDepth: $target === 'image/png');
+        } elseif ($mime === 'image/webp') {
+            WebpStructure::assertStatic($raw);
+        } elseif ($mime === 'image/avif') {
+            AvifStructure::assertSupported($raw);
         }
 
         $orientation = $mime === 'image/jpeg'
@@ -325,39 +329,6 @@ final class GdProcessor
         // PHP 8.5 narrows several GD return types to true; PHP 8.4 also needs false handling.
         if (!self::native($operation)) {
             throw new ImageProcessingException($message);
-        }
-    }
-
-    /** @throws ImageProcessingException */
-    private static function assertStatic(string $raw, string $mime, int $bitDepth): void
-    {
-        if ($mime === 'image/png') {
-            // APNG declares animation before the first IDAT.
-            $size = strlen($raw);
-            for ($offset = 8; $offset <= $size - 12;) {
-                $header = unpack('Nlength', substr($raw, $offset, 4));
-                $length = $header['length'] ?? null;
-                if (!is_int($length) || $length < 0 || $length > $size - $offset - 12) {
-                    throw new ImageProcessingException('Invalid PNG chunk length.');
-                }
-                $type = substr($raw, $offset + 4, 4);
-                if ($type === 'acTL') {
-                    throw new ImageProcessingException('Animated PNG is not supported.');
-                }
-                if ($type === 'tRNS' && $bitDepth === 16) {
-                    // GD strips the low bytes before resolving the color key.
-                    // Distinct opaque samples can become transparent.
-                    throw new ImageProcessingException('GD cannot preserve 16-bit PNG color-key transparency.');
-                }
-                if ($type === 'IDAT' || $type === 'IEND') {
-                    break;
-                }
-                $offset += $length + 12;
-            }
-        } elseif ($mime === 'image/webp') {
-            WebpStructure::assertStatic($raw);
-        } elseif ($mime === 'image/avif') {
-            AvifStructure::assertSupported($raw);
         }
     }
 
