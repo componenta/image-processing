@@ -134,3 +134,43 @@ test('WebP still-image guard ignores unflagged animation control and permits val
     WebpStructure::assertStatic($lossless);
     expect(imagecreatefromstring(GdProcessor::process($lossless, new ImageProcessingOptions('image/png', ['image/webp'], 6))))->toBeInstanceOf(GdImage::class);
 });
+
+
+function webpExplicitAlphaFixture(): array
+{
+    $bitstream = webpStructureBitstream(webpFramingFixture());
+    $header = webpStructureChunk('VP8X', "\x10\0\0\0\x1f\0\0\x17\0\0");
+    // Uncompressed eight-bit alpha samples: left half transparent, right opaque.
+    $samples = str_repeat(str_repeat("\0", 16) . str_repeat("\xff", 16), 24);
+    $alpha = webpStructureChunk('ALPH', "\0" . $samples);
+    $opaque = webpStructureChunk('ALPH', "\0" . str_repeat("\xff", 32 * 24));
+
+    return [$header, $alpha, $opaque, $bitstream];
+}
+
+test('WebP rejects duplicate and late alpha chunks rather than discarding transparency', function (string $kind): void {
+    if (!GdProcessor::supports('image/webp', ['image/webp'], 'image/png')) {
+        $this->markTestSkipped('WebP decoding unavailable.');
+    }
+    [$header, $alpha, $opaque, $bitstream] = webpExplicitAlphaFixture();
+    $source = webpStructureContainer(match ($kind) {
+        'duplicate alpha' => $header . $alpha . $opaque . $bitstream,
+        'late alpha' => $header . $bitstream . $alpha,
+        'second alpha after pixels' => $header . $alpha . $bitstream . $opaque,
+    });
+
+    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], 6)))
+        ->toThrow(ImageProcessingException::class);
+})->with(['duplicate alpha', 'late alpha', 'second alpha after pixels']);
+
+test('WebP preserves valid alpha with metadata before or after reconstruction chunks', function (): void {
+    if (!GdProcessor::supports('image/webp', ['image/webp'], 'image/png')) {
+        $this->markTestSkipped('WebP decoding unavailable.');
+    }
+    [$header, $alpha, , $bitstream] = webpExplicitAlphaFixture();
+    $source = webpStructureContainer($header . webpStructureChunk('JUNK', 'before') . $alpha . $bitstream . webpStructureChunk('JUNK', 'after'));
+    $decoded = imagecreatefromstring(GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], 6)));
+    expect($decoded)->toBeInstanceOf(GdImage::class);
+    expect(imagecolorsforindex($decoded, imagecolorat($decoded, 4, 12))['alpha'])->toBe(127);
+    expect(imagecolorsforindex($decoded, imagecolorat($decoded, 28, 12))['alpha'])->toBe(0);
+});
