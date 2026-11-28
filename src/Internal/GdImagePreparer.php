@@ -78,7 +78,7 @@ final class GdImagePreparer
         if (!$canvas instanceof GdImage) {
             throw new ImageProcessingException('Failed to create JPEG canvas.');
         }
-        $background = NativeOperation::run(static fn() => imagecolorallocate($canvas, $color?->red ?? 255, $color?->green ?? 255, $color?->blue ?? 255));
+        $background = NativeOperation::run(static fn() => imagecolorallocate($canvas, $color->red ?? 255, $color->green ?? 255, $color->blue ?? 255));
         if ($background === false) {
             throw new ImageProcessingException('Failed to allocate JPEG background.');
         }
@@ -114,6 +114,9 @@ final class GdImagePreparer
     /** @throws ImageProcessingException */
     public static function transparentCanvas(int $width, int $height): GdImage
     {
+        if ($width < 1 || $height < 1) {
+            throw new ImageProcessingException('Invalid transparent canvas dimensions.');
+        }
         $canvas = NativeOperation::run(static fn() => imagecreatetruecolor($width, $height));
         if (!$canvas instanceof GdImage) {
             throw new ImageProcessingException('Failed to allocate transparent canvas.');

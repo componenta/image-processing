@@ -20,10 +20,10 @@ final class GdGeometry
     {
         $originalWidth = $source->orientation >= 5 ? $source->height : $source->width;
         $originalHeight = $source->orientation >= 5 ? $source->width : $source->height;
-        $x = $options->crop?->x ?? 0;
-        $y = $options->crop?->y ?? 0;
-        $width = $options->crop?->width ?? $originalWidth;
-        $height = $options->crop?->height ?? $originalHeight;
+        $x = $options->crop->x ?? 0;
+        $y = $options->crop->y ?? 0;
+        $width = $options->crop->width ?? $originalWidth;
+        $height = $options->crop->height ?? $originalHeight;
         if ($x > $originalWidth || $y > $originalHeight
             || $width > $originalWidth - $x || $height > $originalHeight - $y) {
             throw new ImageProcessingException('Crop rectangle exceeds the oriented image dimensions.');
@@ -52,11 +52,11 @@ final class GdGeometry
                 if ($resize->mode === ImageResizeMode::Cover) {
                     $ratio = $outWidth / $outHeight;
                     if ($width / $height > $ratio) {
-                        $cropWidth = max(1, (int) floor($height * $ratio));
+                        $cropWidth = min($width, max(1, (int) round($height * $ratio)));
                         $x += intdiv($width - $cropWidth, 2);
                         $width = $cropWidth;
                     } else {
-                        $cropHeight = max(1, (int) floor($width / $ratio));
+                        $cropHeight = min($height, max(1, (int) round($width / $ratio)));
                         $y += intdiv($height - $cropHeight, 2);
                         $height = $cropHeight;
                     }

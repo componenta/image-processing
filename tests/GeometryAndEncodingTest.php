@@ -182,3 +182,13 @@ test('encoding and geometry settings reject invalid combinations', function (): 
         expect($construct)->toThrow(InvalidArgumentException::class);
     }
 });
+
+
+test('cover does not crop a source already matching the requested aspect ratio', function (): void {
+    $raw = geometryFixture();
+    $base = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png']));
+    $covered = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: new ImageGeometryOptions(resize: ImageResize::cover(24, 16))));
+    expect($covered)->toBe($base);
+    $thin = geometryPng($raw, new ImageGeometryOptions(resize: ImageResize::cover(1, 16)));
+    expect([imagesx($thin), imagesy($thin)])->toBe([1, 16]);
+});
