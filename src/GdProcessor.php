@@ -10,33 +10,43 @@ use Componenta\Image\Processing\Internal\GdDecoder;
 use Componenta\Image\Processing\Internal\GdEncoder;
 use Componenta\Image\Processing\Internal\GdImagePreparer;
 use Componenta\Image\Processing\Internal\GdGeometry;
-use Componenta\Image\Processing\Internal\ImageFormat;
+use Componenta\Image\Processing\Internal\GdImageFormat;
 use Componenta\Image\Processing\Internal\SourceInspector;
 
 /** GD-backed processing of static raster image bytes. */
-final class GdProcessor
+final class GdProcessor implements ImageProcessorInterface
 {
-    private function __construct() {}
-
-    public static function supports(string $sourceMimeType, string $targetMimeType): bool
+    #[\Override]
+    public function supports(string $sourceMimeType, string $targetMimeType): bool
     {
-        $source = ImageFormat::tryFrom(MimeTypeAliases::normalize($sourceMimeType));
-        $target = ImageFormat::tryFrom($targetMimeType);
+        $source = GdImageFormat::tryFrom(MimeTypeAliases::normalize($sourceMimeType));
+        $target = GdImageFormat::tryFrom($targetMimeType);
         return $source !== null && $target !== null && GdCapabilities::supports($source, $target);
     }
 
     /** @throws ImageProcessingException */
-    public static function process(
+    #[\Override]
+    public function process(
         string $raw,
         ImageProcessingOptions $options,
         ImageProcessingLimits $limits = new ImageProcessingLimits(),
     ): string {
-        $source = SourceInspector::inspect($raw, $options, $limits);
+        $target = GdImageFormat::tryFrom($options->targetMimeType);
+        if ($target === null || !$target->canEncode()) {
+            throw new ImageProcessingException('Unsupported GD target image format.');
+        }
+        $encoding = $options->encodingOptions;
+        if ($encoding === null) {
+            $encoding = new GdEncodingOptions($target->value);
+        } elseif (!$encoding instanceof GdEncodingOptions || $encoding->targetMimeType !== $target->value) {
+            throw new ImageProcessingException('Encoding options are not supported by the GD processor.');
+        }
+        $source = SourceInspector::inspect($raw, $options, $target, $limits);
         $plan = $options->geometry === null ? null : GdGeometry::plan($source, $options->geometry, $limits);
         if ($plan !== null && !GdCapabilities::supportsGeometry($plan)) {
             throw new ImageProcessingException('Native image geometry operations are unavailable.');
         }
-        if ($options->lossless && !defined('IMG_WEBP_LOSSLESS')) {
+        if ($encoding->lossless && !defined('IMG_WEBP_LOSSLESS')) {
             throw new ImageProcessingException('Native lossless WebP encoding is unavailable.');
         }
         $image = GdDecoder::decode($raw, $source);
@@ -46,7 +56,7 @@ final class GdProcessor
         if ($plan !== null) {
             $image = GdGeometry::apply($image, $plan);
         }
-        $image = GdImagePreparer::prepare($image, $source, $options, $plan !== null);
-        return GdEncoder::encode($image, $options, $limits);
+        $image = GdImagePreparer::prepare($image, $source, $encoding, $plan !== null);
+        return GdEncoder::encode($image, $encoding, $limits);
     }
 }

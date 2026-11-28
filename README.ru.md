@@ -1,55 +1,77 @@
 # Обработка изображений
 
-Обработка статических растровых изображений на GD: JPEG, PNG, WebP, AVIF и BMP на входе; JPEG, PNG, WebP и AVIF на выходе. Обрезка, масштабирование, конвертация и кодирование выполняются за один проход декодирования и кодирования. Не зависит от DI, PSR-7, детектора MIME, компрессора и конвертера.
+Расширяемая библиотека обработки статических растровых изображений для PHP. Общий контракт процессора не зависит от форматов и движков. Встроенная реализация GD читает JPEG, PNG, WebP, AVIF и BMP и записывает JPEG, PNG, WebP и AVIF при наличии соответствующих нативных кодеков.
 
 ## Установка
 
 `composer require componenta/image-processing`
 
-PHP 8.4+ с расширениями GD и EXIF.
+PHP 8.4+. Для встроенного процессора необходимо расширение GD; обработка входного JPEG требует также EXIF. Другие реализации могут использовать пакет без этих расширений.
 
 ## Использование
 
 ```php
+use Componenta\Image\Processing\GdEncodingOptions;
 use Componenta\Image\Processing\GdProcessor;
 use Componenta\Image\Processing\ImageGeometryOptions;
 use Componenta\Image\Processing\ImageProcessingOptions;
+use Componenta\Image\Processing\ImageProcessorInterface;
 use Componenta\Image\Processing\ImageResize;
 
-$result = GdProcessor::process($bytes, new ImageProcessingOptions(
-    targetMimeType: 'image/webp',
+$processor = new GdProcessor(); // реализует ImageProcessorInterface
+
+$result = $processor->process($bytes, new ImageProcessingOptions(
+    encoding: new GdEncodingOptions('image/webp', quality: 82),
     allowedSourceMimeTypes: ['image/jpeg', 'image/png'],
-    quality: 82,
     geometry: new ImageGeometryOptions(resize: ImageResize::fit(1200, 1200)),
 ));
 ```
 
+Для настроек кодирования по умолчанию достаточно передать MIME-тип:
+
+```php
+$options = new ImageProcessingOptions('image/webp', ['image/jpeg', 'image/png']);
+$result = $processor->process($bytes, $options);
+```
+
 ## Публичный API
 
-### GdProcessor::process(string $raw, ImageProcessingOptions $options, ImageProcessingLimits $limits = new ImageProcessingLimits()): string
+### ImageProcessorInterface
 
-Принимает полные байты изображения, проверяет сигнатуру, разрешённый формат, размеры, структуру и доступность кодеков. Применяет ориентацию EXIF, затем обрезку и изменение размеров, кодирует и проверяет результат. Возвращает новые байты, не изменяет исходник и не раскрывает объект GD. При ошибке обработки или превышении ограничений выбрасывает ImageProcessingException. Не возвращает оригинал по условию размера.
+`supports(string $sourceMimeType, string $targetMimeType): bool` проверяет доступность пары форматов без чтения данных. Не проверяет содержимое, разрешённый список источников и дополнительные настройки.
 
-### GdProcessor::supports(string $sourceMimeType, string $targetMimeType): bool
-
-Проверяет доступность пары форматов без чтения данных. Принимает известные псевдонимы входного MIME-типа, выходной MIME-тип должен быть каноническим. Не проверяет содержимое, разрешённый список источников или дополнительные настройки геометрии/кодирования. Эти условия проверяет process().
+`process(string $raw, ImageProcessingOptions $options, ImageProcessingLimits $limits = new ImageProcessingLimits()): string` самостоятельно проверяет эти условия, учитывает ориентацию, выполняет запрошенные геометрические операции, кодирует и возвращает непустые байты изображения. Исключения при недоступной операции, ошибке обработки или превышении ограничений реализуют `ImageProcessingExceptionInterface`. Нативные ресурсы и изменяемое состояние вызывающей стороны не раскрываются. Неподдерживаемые операции должны отклоняться, а не молча игнорироваться.
 
 ### ImageProcessingOptions
 
-Аргументы конструктора:
+`new ImageProcessingOptions(string|ImageEncodingOptionsInterface $encoding, array $allowedSourceMimeTypes, ?ImageGeometryOptions $geometry = null)`.
+
+Первый аргумент — канонический MIME-тип назначения (настройки по умолчанию) либо неизменяемые настройки кодирования конкретной реализации. MIME-тип назначения извлекается из этого аргумента, повторно передавать его не требуется. Список источников должен быть непустым и содержать канонические конкретные MIME-типы изображений. Проверяется синтаксис идентификаторов, а не принадлежность к фиксированному набору кодеков. Неизменяемые свойства: targetMimeType, encodingOptions (null для настроек по умолчанию), allowedSourceMimeTypes, geometry.
+
+### ImageEncodingOptionsInterface
+
+Предоставляет доступное только для чтения строковое свойство `targetMimeType`. Реализации обязаны сохранять MIME-тип и настройки неизменными на протяжении жизни объекта. Процессор проверяет, поддерживает ли он переданную конфигурацию.
+
+### GdProcessor и GdEncodingOptions
+
+Создайте экземпляр `GdProcessor` или внедряйте зависимость типа `ImageProcessorInterface`. Входные известные псевдонимы MIME нормализуются, выходной MIME-тип должен быть каноническим. Неподдерживаемый формат или чужая конфигурация кодирования приводят к `ImageProcessingException`.
+
+Аргументы конструктора `GdEncodingOptions`:
 
 | Аргумент | Назначение |
 |---|---|
 | targetMimeType | Канонический MIME-тип JPEG, PNG, WebP или AVIF |
-| allowedSourceMimeTypes | Непустой список разрешённых канонических MIME-типов источника (включая BMP) |
 | quality | Качество с потерями 0–100, по умолчанию JPEG 82, WebP/AVIF 80 |
 | compressionLevel | Уровень сжатия PNG 0–9, по умолчанию 6, только для PNG |
 | avifSpeed | null (нативное значение) или 0–10, только AVIF |
 | lossless | false по умолчанию; true — WebP без потерь, несовместим с quality |
 | jpegBackground | RgbColor для JPEG, по умолчанию белый |
-| geometry | ImageGeometryOptions, по умолчанию без изменения геометрии |
 
-Объекты неизменяемы. Недопустимые комбинации вызывают InvalidArgumentException.
+Недопустимые аргументы конструкторов вызывают `InvalidArgumentException`.
+
+### Подключение другого процессора
+
+Реализуйте `ImageProcessorInterface` в самостоятельном пакете, определите поддерживаемые им пары MIME-типов и при необходимости собственные настройки кодирования. Например, будущий процессор TIFF или JPEG XL может принимать `new ImageProcessingOptions('image/jxl', ['image/tiff'])` без изменений общих классов. Этот пример описывает точку расширения, а не наличие готовой реализации TIFF/JPEG XL. Глобальный реестр кодеков не нужен: приложение выбирает процессор через внедрение зависимостей или собственную композицию. Набор форматов и структурные проверки GD остаются внутренней ответственностью этой реализации.
 
 ### ImageGeometryOptions
 

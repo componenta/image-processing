@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Componenta\Image\Processing\GdProcessor;
+use Componenta\Image\Processing\GdEncodingOptions;
 use Componenta\Image\Processing\ImageProcessingOptions;
 use Componenta\Image\Processing\ImageProcessingLimits;
 
@@ -27,7 +28,7 @@ function processingAvifFileType(): string
 }
 
 test('AVIF rejects duplicate metadata before reading its properties', function (): void {
-    if (!GdProcessor::supports('image/avif', 'image/png')) {
+    if (!(new GdProcessor())->supports('image/avif', 'image/png')) {
         $this->markTestSkipped('AVIF codec unavailable.');
     }
     $image = imagecreatetruecolor(16, 8);
@@ -36,7 +37,7 @@ test('AVIF rejects duplicate metadata before reading its properties', function (
     $source = $valid . processingAvifMetadata(str_repeat($property, 100000));
     expect(getimagesizefromstring($source)['mime'])->toBe('image/avif');
     expect(strlen($source))->toBeLessThan(33554432);
-    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/avif'], compressionLevel: 6)))->toThrow(ImageProcessingException::class, 'Duplicate AVIF metadata box');
+    expect(fn() => (new GdProcessor())->process($source, new ImageProcessingOptions(new GdEncodingOptions('image/png', compressionLevel: 6), ['image/avif'])))->toThrow(ImageProcessingException::class, 'Duplicate AVIF metadata box');
 });
 
 test('duplicate AVIF file type and property containers are rejected', function (string $kind): void {

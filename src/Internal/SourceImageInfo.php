@@ -8,7 +8,7 @@ namespace Componenta\Image\Processing\Internal;
 final readonly class SourceImageInfo
 {
     public function __construct(
-        public ImageFormat $format,
+        public GdImageFormat $format,
         public int $width,
         public int $height,
         public ?int $bits,

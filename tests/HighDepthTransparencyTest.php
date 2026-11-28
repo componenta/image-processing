@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Componenta\Image\Processing\GdProcessor;
+use Componenta\Image\Processing\GdEncodingOptions;
 use Componenta\Image\Processing\ImageProcessingOptions;
 use Componenta\Image\Processing\ImageProcessingLimits;
 
@@ -13,7 +14,7 @@ use Componenta\Image\Processing\Exception\ImageProcessingException;
 // GD strips those bytes and collapses distinct transparent and opaque colors.
 test('rejects high-depth PNG color keys before GD can collapse distinct samples', function (string $fixture, string $target): void {
     $mime = 'image/' . $target;
-    if (!GdProcessor::supports('image/png', $mime)) {
+    if (!(new GdProcessor())->supports('image/png', $mime)) {
         $this->markTestSkipped('Required codec unavailable.');
     }
     $source = base64_decode($fixture, true);
@@ -27,7 +28,7 @@ test('rejects high-depth PNG color keys before GD can collapse distinct samples'
     expect($key)->toBeGreaterThanOrEqual(0);
     expect(imagecolorat($native, 8, 8))->toBe($key);
     expect(imagecolorat($native, 24, 8))->toBe($key);
-    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions($mime, ['image/png'], 100)))->toThrow(ImageProcessingException::class, '16-bit PNG color-key transparency');
+    expect(fn() => (new GdProcessor())->process($source, new ImageProcessingOptions(new GdEncodingOptions($mime, 100), ['image/png'])))->toThrow(ImageProcessingException::class, '16-bit PNG color-key transparency');
 })->with([
     'grayscale tRNS' => 'iVBORw0KGgoAAAANSUhEUgAAADAAAAAQEAAAAAAlVX8uAAAAAnRSTlMSNC/TSV4AAAAiSURBVHicYxAyIQD/44cTGPBDhlELRi0YtWDUglELhoIFABSF5xDTF2YoAAAAAElFTkSuQmCC',
     'RGB tRNS' => 'iVBORw0KGgoAAAANSUhEUgAAADAAAAAQEAIAAACPXLelAAAABnRSTlMSNCNFNFaJ7fKKAAAAR0lEQVR4nO3QQRWAMAwFsK8BC7NQC7OALiQgAYedil54uURActXadQ/aq6vnfPLmy5wRJEiQIEGCBAkSJEiQIEGCBAn6V9AB1Ox+W2BGTIgAAAAASUVORK5CYII=',
@@ -35,12 +36,12 @@ test('rejects high-depth PNG color keys before GD can collapse distinct samples'
 
 test('16-bit PNGs without a color key remain convertible', function (string $fixture, bool $alpha, string $target): void {
     $mime = 'image/' . $target;
-    if (!GdProcessor::supports('image/png', $mime)) {
+    if (!(new GdProcessor())->supports('image/png', $mime)) {
         $this->markTestSkipped('Required codec unavailable.');
     }
     $source = base64_decode($fixture, true);
     expect(getimagesizefromstring($source)['bits'])->toBe(16);
-    $result = GdProcessor::process($source, new ImageProcessingOptions($mime, ['image/png'], 100));
+    $result = (new GdProcessor())->process($source, new ImageProcessingOptions(new GdEncodingOptions($mime, 100), ['image/png']));
     expect(getimagesizefromstring($result)['mime'])->toBe($mime);
     $decoded = imagecreatefromstring($result);
     expect($decoded)->toBeInstanceOf(GdImage::class);

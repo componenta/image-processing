@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Image\Processing\Internal;
 
 use Componenta\Image\Processing\Exception\ImageProcessingException;
-use Componenta\Image\Processing\ImageProcessingOptions;
+use Componenta\Image\Processing\GdEncodingOptions;
 use Componenta\Image\Processing\RgbColor;
 use GdImage;
 
@@ -15,13 +15,13 @@ final class GdImagePreparer
     private function __construct() {}
 
     /** @throws ImageProcessingException */
-    public static function prepare(GdImage $image, SourceImageInfo $source, ImageProcessingOptions $options, bool $geometryChanged): GdImage
+    public static function prepare(GdImage $image, SourceImageInfo $source, GdEncodingOptions $options, bool $geometryChanged): GdImage
     {
-        $target = ImageFormat::from($options->targetMimeType);
-        if ($target === ImageFormat::Jpeg && $source->format !== ImageFormat::Jpeg) {
+        $target = GdImageFormat::from($options->targetMimeType);
+        if ($target === GdImageFormat::Jpeg && $source->format !== GdImageFormat::Jpeg) {
             return self::flatten($image, $options->jpegBackground);
         }
-        if ($target === ImageFormat::Webp || $target === ImageFormat::Avif) {
+        if ($target === GdImageFormat::Webp || $target === GdImageFormat::Avif) {
             if (!imageistruecolor($image)) {
                 NativeOperation::requireSuccess(static fn() => imagepalettetotruecolor($image), 'Failed to convert image palette.');
             } elseif (imagecolortransparent($image) >= 0) {
@@ -29,10 +29,10 @@ final class GdImagePreparer
                 $image = self::expandColorKey($image);
             }
             self::preserveAlpha($image);
-        } elseif ($target === ImageFormat::Png && $source->format === ImageFormat::Png) {
+        } elseif ($target === GdImageFormat::Png && $source->format === GdImageFormat::Png) {
             self::preparePng($image, $source->rgbPng && !$geometryChanged);
-        } elseif ($target === ImageFormat::Png && imageistruecolor($image)) {
-            if ($source->format === ImageFormat::Jpeg || ($source->format === ImageFormat::Bmp && $source->bits === 24)) {
+        } elseif ($target === GdImageFormat::Png && imageistruecolor($image)) {
+            if ($source->format === GdImageFormat::Jpeg || ($source->format === GdImageFormat::Bmp && $source->bits === 24)) {
                 NativeOperation::requireSuccess(static fn() => imagesavealpha($image, false), 'Failed to configure opaque PNG encoding.');
             } elseif (imagecolortransparent($image) >= 0) {
                 NativeOperation::requireSuccess(static fn() => imagesavealpha($image, false), 'Failed to preserve PNG color key.');

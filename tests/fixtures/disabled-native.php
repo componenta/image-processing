@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Componenta\Image\Processing\Exception\ImageProcessingException;
 use Componenta\Image\Processing\GdProcessor;
+use Componenta\Image\Processing\GdEncodingOptions;
 use Componenta\Image\Processing\ImageProcessingOptions;
 use Componenta\Image\Processing\ImageGeometryOptions;
 use Componenta\Image\Processing\ImageCrop;
@@ -18,7 +19,7 @@ if ($raw === false) {
     throw new RuntimeException('Invalid fixture.');
 }
 
-$support = GdProcessor::supports($source, $target);
+$support = (new GdProcessor())->supports($source, $target);
 $geometry = match ($argv[4] ?? '') {
     'crop' => new ImageGeometryOptions(crop: new ImageCrop(0, 0, 6, 4)),
     'resize' => new ImageGeometryOptions(resize: ImageResize::exact(6, 4)),
@@ -26,7 +27,7 @@ $geometry = match ($argv[4] ?? '') {
     default => null,
 };
 try {
-    $result = GdProcessor::process($raw, new ImageProcessingOptions($target, [$source], quality: $target === 'image/png' ? null : 82, compressionLevel: $target === 'image/png' ? 6 : null, geometry: $geometry));
+    $result = (new GdProcessor())->process($raw, new ImageProcessingOptions(new GdEncodingOptions($target, quality: $target === 'image/png' ? null : 82, compressionLevel: $target === 'image/png' ? 6 : null), [$source], geometry: $geometry));
     $outcome = $result !== '' ? 'success' : 'empty';
 } catch (ImageProcessingException) {
     $outcome = 'processing-error';

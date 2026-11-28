@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Componenta\Image\Processing\Exception\ImageProcessingException;
 use Componenta\Image\Processing\GdProcessor;
+use Componenta\Image\Processing\GdEncodingOptions;
 use Componenta\Image\Processing\ImageProcessingOptions;
 use Componenta\Image\Processing\Internal\EncodedOutput;
 
@@ -33,7 +34,7 @@ test('PNG rejects animation chunks even outside the normal APNG order', function
     $offset = $placement === 'before' ? 33 : strlen($source) - 12;
     $mutated = substr_replace($source, processingPngChunk($type, $payload), $offset, 0);
 
-    expect(fn() => GdProcessor::process($mutated, new ImageProcessingOptions('image/png', ['image/png'], compressionLevel: 6)))
+    expect(fn() => (new GdProcessor())->process($mutated, new ImageProcessingOptions(new GdEncodingOptions('image/png', compressionLevel: 6), ['image/png'])))
         ->toThrow(ImageProcessingException::class, 'Animated PNG');
 })->with([
     ['acTL', 'before'],
@@ -46,22 +47,22 @@ test('PNG rejects animation chunks even outside the normal APNG order', function
 test('PNG rejects damaged chunk framing after image data and permits complete ancillary chunks', function (): void {
     $source = pngStructureFixture();
     $prefix = substr($source, 0, -12);
-    $options = new ImageProcessingOptions('image/png', ['image/png'], compressionLevel: 6);
+    $options = new ImageProcessingOptions(new GdEncodingOptions('image/png', compressionLevel: 6), ['image/png']);
     $iend = processingPngChunk('IEND', '');
     $complete = $prefix . processingPngChunk('tEXt', "note\0ok") . $iend;
-    expect(getimagesizefromstring(GdProcessor::process($complete, $options))['mime'])->toBe('image/png');
+    expect(getimagesizefromstring((new GdProcessor())->process($complete, $options))['mime'])->toBe('image/png');
     foreach ([
         $prefix,
         $prefix . pack('N', 100) . 'tEXt' . 'short',
         $prefix . processingPngChunk('IEND', 'unexpected'),
         $prefix . processingPngChunk('IHDR', substr($source, 16, 13)) . $iend,
     ] as $malformed) {
-        expect(fn() => GdProcessor::process($malformed, $options))->toThrow(ImageProcessingException::class);
+        expect(fn() => (new GdProcessor())->process($malformed, $options))->toThrow(ImageProcessingException::class);
     }
 });
 
 test('PNG preserves support for valid data with bytes after the completed image', function (): void {
     $raw = pngStructureFixture() . 'trailing data';
-    $output = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png'], compressionLevel: 6));
+    $output = (new GdProcessor())->process($raw, new ImageProcessingOptions(new GdEncodingOptions('image/png', compressionLevel: 6), ['image/png']));
     expect(getimagesizefromstring($output)['mime'])->toBe('image/png');
 });

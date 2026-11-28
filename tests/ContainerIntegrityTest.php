@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Componenta\Image\Processing\GdProcessor;
+use Componenta\Image\Processing\GdEncodingOptions;
 use Componenta\Image\Processing\ImageProcessingOptions;
 use Componenta\Image\Processing\ImageProcessingLimits;
 
@@ -29,7 +30,7 @@ test('JPEG with valid dimensions but missing its end marker is rejected', functi
     expect(substr($jpeg, -2))->toBe("\xff\xd9");
     $truncated = substr($jpeg, 0, -2);
     expect(getimagesizefromstring($truncated)['mime'])->toBe('image/jpeg');
-    expect(fn() => GdProcessor::process($truncated, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))->toThrow(ImageProcessingException::class, 'missing its end marker');
+    expect(fn() => (new GdProcessor())->process($truncated, new ImageProcessingOptions(new GdEncodingOptions('image/png', compressionLevel: 6), ['image/jpeg'])))->toThrow(ImageProcessingException::class, 'missing its end marker');
 })->with([false, true]);
 
 test('a JPEG marker in comment data is not a real end of image', function (): void {
@@ -38,12 +39,12 @@ test('a JPEG marker in comment data is not a real end of image', function (): vo
     $truncated = substr($jpeg, 0, 2) . "\xff\xfe" . pack('n', strlen($comment) + 2)
         . $comment . substr($jpeg, 2, -2);
     expect(getimagesizefromstring($truncated)['mime'])->toBe('image/jpeg');
-    expect(fn() => GdProcessor::process($truncated, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))->toThrow(ImageProcessingException::class);
+    expect(fn() => (new GdProcessor())->process($truncated, new ImageProcessingOptions(new GdEncodingOptions('image/png', compressionLevel: 6), ['image/jpeg'])))->toThrow(ImageProcessingException::class);
 });
 
 test('complete baseline and progressive JPEG tolerate trailing data when re-encoding', function (bool $progressive): void {
     $jpeg = processingContainerFixture('jpeg', $progressive) . 'trailing bytes';
-    $output = GdProcessor::process($jpeg, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6));
+    $output = (new GdProcessor())->process($jpeg, new ImageProcessingOptions(new GdEncodingOptions('image/png', compressionLevel: 6), ['image/jpeg']));
     $decoded = imagecreatefromstring($output);
     expect($decoded)->toBeInstanceOf(GdImage::class);
     expect(imagesx($decoded))->toBe(64);
@@ -55,7 +56,7 @@ test('PNG missing its IEND chunk is rejected even when pixels are present', func
     expect(substr($png, -8, 4))->toBe('IEND');
     $truncated = substr($png, 0, -12);
     expect(getimagesizefromstring($truncated)['mime'])->toBe('image/png');
-    expect(fn() => GdProcessor::process($truncated, new ImageProcessingOptions('image/jpeg', ['image/png'], 82)))->toThrow(ImageProcessingException::class);
+    expect(fn() => (new GdProcessor())->process($truncated, new ImageProcessingOptions(new GdEncodingOptions('image/jpeg', 82), ['image/png'])))->toThrow(ImageProcessingException::class);
 });
 
 test('an EOI byte pattern in a valid comment is not confused with the real end marker', function (): void {
@@ -63,7 +64,7 @@ test('an EOI byte pattern in a valid comment is not confused with the real end m
     $comment = "before\xff\xd9after";
     $source = substr($jpeg, 0, 2) . "\xff\xfe" . pack('n', strlen($comment) + 2)
         . $comment . substr($jpeg, 2);
-    $output = GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6));
+    $output = (new GdProcessor())->process($source, new ImageProcessingOptions(new GdEncodingOptions('image/png', compressionLevel: 6), ['image/jpeg']));
     expect(imagecreatefromstring($output))->toBeInstanceOf(GdImage::class);
 });
 
@@ -71,5 +72,5 @@ test('JPEG segment bounds are checked even after an otherwise valid size header'
     $jpeg = processingContainerFixture('jpeg');
     $truncated = substr($jpeg, 0, -2) . "\xff\xfe\xff\xff\xff\xd9";
     expect(getimagesizefromstring($truncated)['mime'])->toBe('image/jpeg');
-    expect(fn() => GdProcessor::process($truncated, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))->toThrow(ImageProcessingException::class);
+    expect(fn() => (new GdProcessor())->process($truncated, new ImageProcessingOptions(new GdEncodingOptions('image/png', compressionLevel: 6), ['image/jpeg'])))->toThrow(ImageProcessingException::class);
 });

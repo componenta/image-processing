@@ -1,14 +1,14 @@
 {
     "name": "componenta/image-processing",
-    "description": "Shared GD image processing primitives for Componenta",
+    "description": "Extensible static raster image processing contract and GD implementation for Componenta",
     "type": "library",
     "license": "MIT",
     "require": {
-        "php": "^8.4",
-        "ext-exif": "*",
-        "ext-gd": "*"
+        "php": "^8.4"
     },
     "require-dev": {
+        "ext-exif": "*",
+        "ext-gd": "*",
         "pestphp/pest": "^4.0",
         "phpbench/phpbench": "^1.7",
         "phpstan/phpstan": "^2.1"
@@ -39,5 +39,9 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "suggest": {
+        "ext-gd": "Required to use the built-in GD processor.",
+        "ext-exif": "Required by the GD processor for JPEG input and EXIF validation."
+    }
 }

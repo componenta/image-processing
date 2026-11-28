@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Componenta\Image\Processing\Internal;
 
-/** Canonical supported raster formats; implementation-specific details stay in GD. @internal */
-enum ImageFormat: string
+/** Formats implemented and validated by the built-in GD processor. @internal */
+enum GdImageFormat: string
 {
     case Jpeg = 'image/jpeg';
     case Png = 'image/png';

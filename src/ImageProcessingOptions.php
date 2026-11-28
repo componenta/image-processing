@@ -4,59 +4,53 @@ declare(strict_types=1);
 
 namespace Componenta\Image\Processing;
 
-use Componenta\Image\Processing\Internal\ImageFormat;
 use InvalidArgumentException;
 
-/** Encoding settings, source-format policy and optional pixel geometry. */
+/**
+ * Engine-independent source policy, destination and optional pixel geometry.
+ * The encoding object, when supplied, must satisfy its immutable value contract.
+ */
 final readonly class ImageProcessingOptions
 {
+    public string $targetMimeType;
+    /** Null selects the processor's default settings for the target format. */
+    public ?ImageEncodingOptionsInterface $encodingOptions;
     /** @var list<string> */
     public array $allowedSourceMimeTypes;
 
     /**
-     * @param array<array-key, mixed> $allowedSourceMimeTypes Canonical source MIME types.
+     * @param string|ImageEncodingOptionsInterface $encoding Canonical target MIME type (defaults), or explicit encoding options.
+     * @param array<array-key, mixed> $allowedSourceMimeTypes Nonempty list of canonical source MIME types.
      * @throws InvalidArgumentException
      */
     public function __construct(
-        public string $targetMimeType,
+        string|ImageEncodingOptionsInterface $encoding,
         array $allowedSourceMimeTypes,
-        public ?int $quality = null,
-        public ?int $compressionLevel = null,
-        public ?int $avifSpeed = null,
-        public bool $lossless = false,
-        public ?RgbColor $jpegBackground = null,
         public ?ImageGeometryOptions $geometry = null,
     ) {
-        $target = ImageFormat::tryFrom($targetMimeType);
-        if ($target === null || !$target->canEncode()) {
-            throw new InvalidArgumentException('Unsupported target image format.');
+        $target = is_string($encoding) ? $encoding : $encoding->targetMimeType;
+        if (!self::isConcreteImageMimeType($target)) {
+            throw new InvalidArgumentException('Target must be a canonical, concrete image MIME type without parameters.');
         }
         if ($allowedSourceMimeTypes === [] || !array_is_list($allowedSourceMimeTypes)) {
             throw new InvalidArgumentException('Source formats must be a nonempty list.');
         }
         $snapshot = [];
         foreach ($allowedSourceMimeTypes as $mime) {
-            if (!is_string($mime) || ImageFormat::tryFrom($mime) === null) {
-                throw new InvalidArgumentException('Unsupported source image format.');
+            if (!is_string($mime) || !self::isConcreteImageMimeType($mime)) {
+                throw new InvalidArgumentException('Source formats must be canonical, concrete image MIME types without parameters.');
             }
             $snapshot[] = $mime;
         }
-        $this->allowedSourceMimeTypes = $snapshot;
 
-        if ($quality !== null && ($target === ImageFormat::Png || $quality < 0 || $quality > 100)) {
-            throw new InvalidArgumentException('Lossy quality must be between 0 and 100 and is not available for PNG.');
-        }
-        if ($compressionLevel !== null && ($target !== ImageFormat::Png || $compressionLevel < 0 || $compressionLevel > 9)) {
-            throw new InvalidArgumentException('Compression level must be between 0 and 9 and is only available for PNG.');
-        }
-        if ($avifSpeed !== null && ($target !== ImageFormat::Avif || $avifSpeed < 0 || $avifSpeed > 10)) {
-            throw new InvalidArgumentException('AVIF speed must be between 0 and 10 and is only available for AVIF.');
-        }
-        if ($lossless && ($target !== ImageFormat::Webp || $quality !== null)) {
-            throw new InvalidArgumentException('Lossless mode is only available for WebP and cannot be combined with lossy quality.');
-        }
-        if ($jpegBackground !== null && $target !== ImageFormat::Jpeg) {
-            throw new InvalidArgumentException('A JPEG background is only available for JPEG output.');
-        }
+        $this->targetMimeType = $target;
+        $this->encodingOptions = is_string($encoding) ? null : $encoding;
+        $this->allowedSourceMimeTypes = $snapshot;
+    }
+
+    private static function isConcreteImageMimeType(string $mime): bool
+    {
+        // Validate the identifier's form, not membership in a codec or MIME registry.
+        return preg_match('/\Aimage\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\z/D', $mime) === 1;
     }
 }

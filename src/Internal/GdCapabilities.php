@@ -9,14 +9,14 @@ final class GdCapabilities
 {
     private function __construct() {}
 
-    public static function supports(ImageFormat $source, ImageFormat $target): bool
+    public static function supports(GdImageFormat $source, GdImageFormat $target): bool
     {
         $encoder = match ($target) {
-            ImageFormat::Jpeg => 'imagejpeg',
-            ImageFormat::Png => 'imagepng',
-            ImageFormat::Webp => 'imagewebp',
-            ImageFormat::Avif => 'imageavif',
-            ImageFormat::Bmp => null,
+            GdImageFormat::Jpeg => 'imagejpeg',
+            GdImageFormat::Png => 'imagepng',
+            GdImageFormat::Webp => 'imagewebp',
+            GdImageFormat::Avif => 'imageavif',
+            GdImageFormat::Bmp => null,
         };
         if ($encoder === null || !self::hasFunctions([
             'imagetypes', 'imagecreatefromstring', 'getimagesizefromstring',
@@ -35,13 +35,13 @@ final class GdCapabilities
 
         // A codec pair must be able to handle all its supported image features.
         // The EXIF requirement only applies to JPEG input, not JPEG output.
-        if ($source === ImageFormat::Jpeg && !self::hasFunctions([
+        if ($source === GdImageFormat::Jpeg && !self::hasFunctions([
             'exif_read_data', 'fopen', 'fwrite', 'rewind', 'fclose', 'imageflip', 'imagerotate',
         ])) {
             return false;
         }
-        if ($target === ImageFormat::Jpeg) {
-            return $source === ImageFormat::Jpeg || self::hasFunctions([
+        if ($target === GdImageFormat::Jpeg) {
+            return $source === GdImageFormat::Jpeg || self::hasFunctions([
                 'imagecreatetruecolor', 'imagecolorallocate', 'imagefill', 'imagecopy',
             ]);
         }
@@ -50,8 +50,8 @@ final class GdCapabilities
         ])) {
             return false;
         }
-        if ($target === ImageFormat::Png) {
-            return $source !== ImageFormat::Png || self::hasFunctions(['imagecolorsforindex', 'imagecolorset']);
+        if ($target === GdImageFormat::Png) {
+            return $source !== GdImageFormat::Png || self::hasFunctions(['imagecolorsforindex', 'imagecolorset']);
         }
 
         return self::hasFunctions([
@@ -70,14 +70,14 @@ final class GdCapabilities
             || function_exists('imagecopyresampled'));
     }
 
-    private static function formatFlag(ImageFormat $mime): int
+    private static function formatFlag(GdImageFormat $mime): int
     {
         return match ($mime) {
-            ImageFormat::Jpeg => IMG_JPG,
-            ImageFormat::Png => IMG_PNG,
-            ImageFormat::Webp => IMG_WEBP,
-            ImageFormat::Avif => defined('IMG_AVIF') ? IMG_AVIF : 0,
-            ImageFormat::Bmp => IMG_BMP,
+            GdImageFormat::Jpeg => IMG_JPG,
+            GdImageFormat::Png => IMG_PNG,
+            GdImageFormat::Webp => IMG_WEBP,
+            GdImageFormat::Avif => defined('IMG_AVIF') ? IMG_AVIF : 0,
+            GdImageFormat::Bmp => IMG_BMP,
         };
     }
 

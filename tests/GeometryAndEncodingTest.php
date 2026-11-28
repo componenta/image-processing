@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Componenta\Image\Processing\Exception\ImageProcessingException;
 use Componenta\Image\Processing\GdProcessor;
+use Componenta\Image\Processing\GdEncodingOptions;
 use Componenta\Image\Processing\ImageCrop;
 use Componenta\Image\Processing\ImageGeometryOptions;
 use Componenta\Image\Processing\ImageProcessingLimits;
@@ -23,7 +24,7 @@ function geometryFixture(): string
 
 function geometryPng(string $raw, ImageGeometryOptions $geometry, ?ImageProcessingLimits $limits = null): GdImage
 {
-    $result = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: $geometry), $limits ?? new ImageProcessingLimits());
+    $result = (new GdProcessor())->process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: $geometry), $limits ?? new ImageProcessingLimits());
     $image = imagecreatefromstring($result);
     expect($image)->toBeInstanceOf(GdImage::class);
     return $image;
@@ -60,8 +61,8 @@ test('cover uses the central rectangle and exact requested dimensions', function
 
 test('identity geometry preserves the normal encoding path', function (): void {
     $raw = geometryFixture();
-    $normal = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png']));
-    $same = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: new ImageGeometryOptions(
+    $normal = (new GdProcessor())->process($raw, new ImageProcessingOptions('image/png', ['image/png']));
+    $same = (new GdProcessor())->process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: new ImageGeometryOptions(
         crop: new ImageCrop(0, 0, 24, 16), resize: ImageResize::fit(100, 100),
     )));
     expect($same)->toBe($normal);
@@ -77,14 +78,14 @@ test('crop and resize limits fail before a large native allocation', function ()
         new ImageGeometryOptions(resize: ImageResize::cover(100, 100)),
         new ImageGeometryOptions(resize: ImageResize::exact(48, 32, false)),
     ] as $geometry) {
-        expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: $geometry)))
+        expect(fn() => (new GdProcessor())->process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: $geometry)))
             ->toThrow(ImageProcessingException::class);
     }
-    expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: new ImageGeometryOptions(resize: ImageResize::exact(40, 20))), new ImageProcessingLimits(maxWidth: 30)))
+    expect(fn() => (new GdProcessor())->process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: new ImageGeometryOptions(resize: ImageResize::exact(40, 20))), new ImageProcessingLimits(maxWidth: 30)))
         ->toThrow(ImageProcessingException::class, 'Resized image dimensions');
-    expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: new ImageGeometryOptions(resize: ImageResize::exact(20, 20))), new ImageProcessingLimits(maxPixels: 390)))
+    expect(fn() => (new GdProcessor())->process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: new ImageGeometryOptions(resize: ImageResize::exact(20, 20))), new ImageProcessingLimits(maxPixels: 390)))
         ->toThrow(ImageProcessingException::class, 'Resized image dimensions');
-    expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: new ImageGeometryOptions(resize: ImageResize::fit(2, 2))), new ImageProcessingLimits(maxWidth: 12)))
+    expect(fn() => (new GdProcessor())->process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: new ImageGeometryOptions(resize: ImageResize::fit(2, 2))), new ImageProcessingLimits(maxWidth: 12)))
         ->toThrow(ImageProcessingException::class, 'Image dimensions');
 });
 
@@ -95,7 +96,7 @@ test('geometry operates in oriented coordinates', function (): void {
     $jpeg = EncodedOutput::capture(static fn(): bool => imagejpeg($image, null, 100));
     $exif = "Exif\0\0II" . pack('vVvvvVv', 42, 8, 1, 0x112, 3, 1, 6) . "\0\0" . pack('V', 0);
     $raw = substr($jpeg, 0, 2) . "\xff\xe1" . pack('n', strlen($exif) + 2) . $exif . substr($jpeg, 2);
-    $result = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'], geometry: new ImageGeometryOptions(
+    $result = (new GdProcessor())->process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'], geometry: new ImageGeometryOptions(
         crop: new ImageCrop(0, 0, 8, 24),
     )));
     $decoded = imagecreatefromstring($result);
@@ -138,7 +139,7 @@ test('resizing preserves transparent, partial and opaque regions', function (str
 
 test('JPEG background is configurable for transparent pixels', function (): void {
     $raw = geometryAlphaFixture('rgba');
-    $result = GdProcessor::process($raw, new ImageProcessingOptions('image/jpeg', ['image/png'], quality: 100, jpegBackground: new RgbColor(10, 40, 200)));
+    $result = (new GdProcessor())->process($raw, new ImageProcessingOptions(new GdEncodingOptions('image/jpeg', quality: 100, jpegBackground: new RgbColor(10, 40, 200)), ['image/png']));
     $decoded = imagecreatefromstring($result);
     $color = imagecolorsforindex($decoded, imagecolorat($decoded, 2, 4));
     expect(abs($color['red'] - 10))->toBeLessThan(25);
@@ -147,11 +148,11 @@ test('JPEG background is configurable for transparent pixels', function (): void
 });
 
 test('WebP lossless reproduces opaque prepared pixels exactly', function (): void {
-    if (!GdProcessor::supports('image/png', 'image/webp') || !defined('IMG_WEBP_LOSSLESS')) {
+    if (!(new GdProcessor())->supports('image/png', 'image/webp') || !defined('IMG_WEBP_LOSSLESS')) {
         $this->markTestSkipped('Native lossless WebP unavailable.');
     }
     $raw = geometryFixture();
-    $result = GdProcessor::process($raw, new ImageProcessingOptions('image/webp', ['image/png'], lossless: true));
+    $result = (new GdProcessor())->process($raw, new ImageProcessingOptions(new GdEncodingOptions('image/webp', lossless: true), ['image/png']));
     expect(str_contains($result, 'VP8L'))->toBeTrue();
     $source = imagecreatefromstring($raw);
     $decoded = imagecreatefromstring($result);
@@ -164,12 +165,12 @@ test('WebP lossless reproduces opaque prepared pixels exactly', function (): voi
 
 test('encoding and geometry settings reject invalid combinations', function (): void {
     $invalid = [
-        fn() => new ImageProcessingOptions('image/png', ['image/png'], quality: 6),
-        fn() => new ImageProcessingOptions('image/jpeg', ['image/png'], compressionLevel: 6),
-        fn() => new ImageProcessingOptions('image/webp', ['image/png'], quality: 100, lossless: true),
-        fn() => new ImageProcessingOptions('image/jpeg', ['image/png'], lossless: true),
-        fn() => new ImageProcessingOptions('image/png', ['image/png'], jpegBackground: new RgbColor(0, 0, 0)),
-        fn() => new ImageProcessingOptions('image/webp', ['image/png'], avifSpeed: 6),
+        fn() => new ImageProcessingOptions(new GdEncodingOptions('image/png', quality: 6), ['image/png']),
+        fn() => new ImageProcessingOptions(new GdEncodingOptions('image/jpeg', compressionLevel: 6), ['image/png']),
+        fn() => new ImageProcessingOptions(new GdEncodingOptions('image/webp', quality: 100, lossless: true), ['image/png']),
+        fn() => new ImageProcessingOptions(new GdEncodingOptions('image/jpeg', lossless: true), ['image/png']),
+        fn() => new ImageProcessingOptions(new GdEncodingOptions('image/png', jpegBackground: new RgbColor(0, 0, 0)), ['image/png']),
+        fn() => new ImageProcessingOptions(new GdEncodingOptions('image/webp', avifSpeed: 6), ['image/png']),
         fn() => new ImageCrop(-1, 0, 1, 1),
         fn() => new ImageCrop(0, 0, 0, 1),
         fn() => ImageResize::fit(0, 1),
@@ -186,8 +187,8 @@ test('encoding and geometry settings reject invalid combinations', function (): 
 
 test('cover does not crop a source already matching the requested aspect ratio', function (): void {
     $raw = geometryFixture();
-    $base = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png']));
-    $covered = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: new ImageGeometryOptions(resize: ImageResize::cover(24, 16))));
+    $base = (new GdProcessor())->process($raw, new ImageProcessingOptions('image/png', ['image/png']));
+    $covered = (new GdProcessor())->process($raw, new ImageProcessingOptions('image/png', ['image/png'], geometry: new ImageGeometryOptions(resize: ImageResize::cover(24, 16))));
     expect($covered)->toBe($base);
     $thin = geometryPng($raw, new ImageGeometryOptions(resize: ImageResize::cover(1, 16)));
     expect([imagesx($thin), imagesy($thin)])->toBe([1, 16]);

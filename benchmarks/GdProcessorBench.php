@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Componenta\Image\Processing\Benchmarks;
 
 use Componenta\Image\Processing\GdProcessor;
+use Componenta\Image\Processing\GdEncodingOptions;
 use Componenta\Image\Processing\ImageProcessingOptions;
 use PhpBench\Attributes as Bench;
 use RuntimeException;
@@ -17,10 +18,12 @@ final class GdProcessorBench
 {
     private string $source;
     private ImageProcessingOptions $options;
+    private GdProcessor $processor;
 
     /** @param array{source: string, target: string, size: int} $params */
     public function prepare(array $params): void
     {
+        $this->processor = new GdProcessor();
         $size = $params['size'];
         $image = imagecreatetruecolor($size, $size);
         if (!$image instanceof \GdImage) {
@@ -50,17 +53,12 @@ final class GdProcessorBench
             ob_end_clean();
         }
 
-        $this->options = new ImageProcessingOptions(
-            'image/' . $params['target'],
-            ['image/' . $params['source']],
-            quality: $params['target'] === 'png' ? null : 82,
-            compressionLevel: $params['target'] === 'png' ? 6 : null,
-        );
+        $this->options = new ImageProcessingOptions(new GdEncodingOptions('image/' . $params['target'], quality: $params['target'] === 'png' ? null : 82, compressionLevel: $params['target'] === 'png' ? 6 : null), ['image/' . $params['source']]);
     }
 
     public function benchProcess(): void
     {
-        GdProcessor::process($this->source, $this->options);
+        $this->processor->process($this->source, $this->options);
     }
 
     /** @return iterable<string, array{source: string, target: string, size: int}> */
@@ -69,7 +67,7 @@ final class GdProcessorBench
         foreach (['jpeg', 'png', 'webp', 'avif', 'bmp'] as $source) {
             foreach (['jpeg', 'png', 'webp', 'avif'] as $target) {
                 $sourceMime = 'image/' . $source;
-                if (!function_exists('image' . $source) || !GdProcessor::supports($sourceMime, 'image/' . $target)) {
+                if (!function_exists('image' . $source) || !(new GdProcessor())->supports($sourceMime, 'image/' . $target)) {
                     continue;
                 }
                 foreach ([128, 1024] as $size) {

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Componenta\Image\Processing\GdProcessor;
+use Componenta\Image\Processing\GdEncodingOptions;
 use Componenta\Image\Processing\ImageProcessingOptions;
 use Componenta\Image\Processing\Internal\EncodedOutput;
 
@@ -17,7 +18,7 @@ dataset('processing codec matrix', function (): iterable {
 test('public processor supports the complete native format matrix', function (string $source, string $target): void {
     $sourceMime = 'image/' . $source;
     $targetMime = 'image/' . $target;
-    if (!function_exists('image' . $source) || !GdProcessor::supports($sourceMime, $targetMime)) {
+    if (!function_exists('image' . $source) || !(new GdProcessor())->supports($sourceMime, $targetMime)) {
         $this->markTestSkipped('Native codec unavailable.');
     }
 
@@ -32,7 +33,7 @@ test('public processor supports the complete native format matrix', function (st
         'bmp' => imagebmp($image),
     });
 
-    $result = GdProcessor::process($raw, new ImageProcessingOptions($targetMime, [$sourceMime], quality: $target === 'png' ? null : 95, compressionLevel: $target === 'png' ? 6 : null));
+    $result = (new GdProcessor())->process($raw, new ImageProcessingOptions(new GdEncodingOptions($targetMime, quality: $target === 'png' ? null : 95, compressionLevel: $target === 'png' ? 6 : null), [$sourceMime]));
     $info = getimagesizefromstring($result);
     expect($info['mime'])->toBe($targetMime);
     $decoded = imagecreatefromstring($result);

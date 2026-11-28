@@ -15,7 +15,7 @@ final class SourceInspector
     private function __construct() {}
 
     /** @throws ImageProcessingException */
-    public static function inspect(string $raw, ImageProcessingOptions $options, ImageProcessingLimits $limits): SourceImageInfo
+    public static function inspect(string $raw, ImageProcessingOptions $options, GdImageFormat $target, ImageProcessingLimits $limits): SourceImageInfo
     {
         if (strlen($raw) > $limits->maxInputBytes) {
             throw new ImageProcessingException('Image source exceeds the input byte limit.');
@@ -24,7 +24,6 @@ final class SourceInspector
         if ($signature === null || !in_array($signature->value, $options->allowedSourceMimeTypes, true)) {
             throw new ImageProcessingException('Unsupported source image signature.');
         }
-        $target = ImageFormat::from($options->targetMimeType);
         if (!GdCapabilities::supports($signature, $target)) {
             throw new ImageProcessingException('Source or target image format is unsupported by this GD codec.');
         }
@@ -40,14 +39,14 @@ final class SourceInspector
         GeometryLimits::assertDimensions($width, $height, $limits);
 
         match ($signature) {
-            ImageFormat::Jpeg => JpegStructure::assertComplete($raw),
-            ImageFormat::Png => PngStructure::assertSupported($raw, preserveBitDepth: $target === ImageFormat::Png),
-            ImageFormat::Webp => WebpStructure::assertStatic($raw),
-            ImageFormat::Avif => AvifStructure::assertSupported($raw),
-            ImageFormat::Bmp => null,
+            GdImageFormat::Jpeg => JpegStructure::assertComplete($raw),
+            GdImageFormat::Png => PngStructure::assertSupported($raw, preserveBitDepth: $target === GdImageFormat::Png),
+            GdImageFormat::Webp => WebpStructure::assertStatic($raw),
+            GdImageFormat::Avif => AvifStructure::assertSupported($raw),
+            GdImageFormat::Bmp => null,
         };
 
-        $orientation = $signature === ImageFormat::Jpeg
+        $orientation = $signature === GdImageFormat::Jpeg
             ? NativeOperation::run(static fn(): int => JpegOrientation::read($raw))
             : 1;
         if ($orientation >= 5 && ($height > $limits->maxWidth || $width > $limits->maxHeight)) {
@@ -60,7 +59,7 @@ final class SourceInspector
             $height,
             $info['bits'] ?? null,
             $orientation,
-            $signature === ImageFormat::Png && $raw[25] === "\x02",
+            $signature === GdImageFormat::Png && $raw[25] === "\x02",
         );
     }
 
@@ -69,14 +68,14 @@ final class SourceInspector
      * header parser also handles formats such as compressed SWF, which can
      * allocate decompressed data before returning an unsupported MIME type.
      */
-    private static function sourceSignature(string $raw): ?ImageFormat
+    private static function sourceSignature(string $raw): ?GdImageFormat
     {
         return match (true) {
-            str_starts_with($raw, "\xff\xd8\xff") => ImageFormat::Jpeg,
-            str_starts_with($raw, "\x89PNG\r\n\x1a\n") => ImageFormat::Png,
-            str_starts_with($raw, 'RIFF') && substr($raw, 8, 4) === 'WEBP' => ImageFormat::Webp,
-            str_starts_with($raw, 'BM') => ImageFormat::Bmp,
-            self::hasAvifFileType($raw) => ImageFormat::Avif,
+            str_starts_with($raw, "\xff\xd8\xff") => GdImageFormat::Jpeg,
+            str_starts_with($raw, "\x89PNG\r\n\x1a\n") => GdImageFormat::Png,
+            str_starts_with($raw, 'RIFF') && substr($raw, 8, 4) === 'WEBP' => GdImageFormat::Webp,
+            str_starts_with($raw, 'BM') => GdImageFormat::Bmp,
+            self::hasAvifFileType($raw) => GdImageFormat::Avif,
             default => null,
         };
     }

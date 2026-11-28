@@ -1,55 +1,77 @@
 # Image Processing
 
-Byte-oriented static raster processing with GD. Reads JPEG, PNG, WebP, AVIF and BMP; writes JPEG, PNG, WebP and AVIF when the native codecs are available. Crop, resize, conversion and encoding share a single decode/encode pass. No dependency on DI, PSR-7, a MIME detector or the higher-level compressor/converter.
+Extensible, byte-oriented static raster image processing for PHP. The public processor contract is independent of formats and native engines. The built-in GD implementation reads JPEG, PNG, WebP, AVIF and BMP and writes JPEG, PNG, WebP and AVIF when the corresponding native codecs are available.
 
 ## Installation
 
 `composer require componenta/image-processing`
 
-PHP 8.4+ with GD and EXIF.
+PHP 8.4+. Using the built-in GD processor requires the GD extension; processing JPEG input also requires EXIF. Other implementations can use the package without these extensions.
 
 ## Usage
 
 ```php
+use Componenta\Image\Processing\GdEncodingOptions;
 use Componenta\Image\Processing\GdProcessor;
 use Componenta\Image\Processing\ImageGeometryOptions;
 use Componenta\Image\Processing\ImageProcessingOptions;
+use Componenta\Image\Processing\ImageProcessorInterface;
 use Componenta\Image\Processing\ImageResize;
 
-$result = GdProcessor::process($bytes, new ImageProcessingOptions(
-    targetMimeType: 'image/webp',
+$processor = new GdProcessor(); // implements ImageProcessorInterface
+
+$result = $processor->process($bytes, new ImageProcessingOptions(
+    encoding: new GdEncodingOptions('image/webp', quality: 82),
     allowedSourceMimeTypes: ['image/jpeg', 'image/png'],
-    quality: 82,
     geometry: new ImageGeometryOptions(resize: ImageResize::fit(1200, 1200)),
 ));
 ```
 
+Use a MIME string as the first argument to select the implementation's default encoding settings:
+
+```php
+$options = new ImageProcessingOptions('image/webp', ['image/jpeg', 'image/png']);
+$result = $processor->process($bytes, $options);
+```
+
 ## API
 
-### GdProcessor::process(string $raw, ImageProcessingOptions $options, ImageProcessingLimits $limits = new ImageProcessingLimits()): string
+### ImageProcessorInterface
 
-Accepts complete image bytes, validates signature, source policy, dimensions, format structure and native support, applies EXIF orientation, optional crop and resize, then encodes and checks the output. Returns newly encoded bytes. Throws `ImageProcessingException` on unsupported or failed processing and resource-limit violations. Does not modify input or expose GD resources. No original-byte fallback.
+`supports(string $sourceMimeType, string $targetMimeType): bool` checks runtime support for a concrete source/target pair without reading image bytes. It does not validate the content, caller's allowlist or optional geometry/encoding settings.
 
-### GdProcessor::supports(string $sourceMimeType, string $targetMimeType): bool
-
-Checks runtime support for a format pair without reading image data. Recognized source MIME aliases are accepted; target must be canonical. This does not validate bytes, source allowlists or optional geometry/encoding settings. Processing enforces these independently.
+`process(string $raw, ImageProcessingOptions $options, ImageProcessingLimits $limits = new ImageProcessingLimits()): string` validates all those constraints independently, applies orientation and the requested geometry, encodes the target format and returns nonempty image bytes. Unsupported options, processing failures and limit violations implement `ImageProcessingExceptionInterface`. No native resources or caller-owned mutable state are exposed. Implementations must reject unsupported operations rather than silently ignore them.
 
 ### ImageProcessingOptions
 
-Constructor arguments:
+`new ImageProcessingOptions(string|ImageEncodingOptionsInterface $encoding, array $allowedSourceMimeTypes, ?ImageGeometryOptions $geometry = null)`.
+
+The encoding argument is either a canonical target MIME type (defaults) or an immutable implementation-specific encoding configuration. The target is derived from that argument; it is not supplied twice. The source allowlist is a nonempty list of canonical, concrete image MIME types. These identifiers are checked for syntax, not against any fixed codec list. The public read-only properties are targetMimeType, encodingOptions (null for defaults), allowedSourceMimeTypes and geometry.
+
+### ImageEncodingOptionsInterface
+
+Exposes a read-only `targetMimeType` string. Implementations must keep the target and settings stable for the object's lifetime. A processor validates whether it understands the supplied configuration.
+
+### GdProcessor and GdEncodingOptions
+
+Instantiate `GdProcessor` directly or inject it using `ImageProcessorInterface`. Its recognized source aliases are normalized; the target must be canonical. The GD processor rejects unsupported formats and foreign encoding configurations with `ImageProcessingException`.
+
+Arguments of `GdEncodingOptions`:
 
 | Argument | Meaning |
 |---|---|
 | targetMimeType | Canonical JPEG, PNG, WebP or AVIF MIME type |
-| allowedSourceMimeTypes | Nonempty list of canonical allowed source MIME types (including BMP) |
 | quality | Lossy quality 0–100, default JPEG 82, WebP/AVIF 80 |
 | compressionLevel | PNG compression 0–9, default 6; PNG only |
 | avifSpeed | Null (native default) or 0–10; AVIF only |
 | lossless | Default false; true selects WebP lossless and excludes quality |
 | jpegBackground | Optional RgbColor; JPEG only, default white |
-| geometry | Optional ImageGeometryOptions; no geometry change by default |
 
-Invalid combinations throw `InvalidArgumentException`. All options are immutable.
+Invalid construction arguments throw `InvalidArgumentException`.
+
+### Adding a processor
+
+Implement `ImageProcessorInterface` in an independent package, declare its own supported MIME pairs and implement its encoding options if needed. For example, a future TIFF or JPEG XL processor can accept `new ImageProcessingOptions('image/jxl', ['image/tiff'])` without changing this package's common types. This example describes the extension point, not a bundled TIFF/JPEG XL implementation. There is no global codec registry; applications select the processor through dependency injection or their own composition. The format set and structure checks of GD remain private to the GD implementation.
 
 ### ImageGeometryOptions
 
