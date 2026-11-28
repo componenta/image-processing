@@ -60,13 +60,14 @@ final class GdCapabilities
         ]);
     }
 
-    public static function supportsGeometry(): bool
+    public static function supportsGeometry(GeometryPlan $plan): bool
     {
         return self::hasFunctions([
             'imageistruecolor', 'imagepalettetotruecolor', 'imagecolortransparent',
             'imagecreatetruecolor', 'imagealphablending', 'imagesavealpha',
-            'imagecolorallocatealpha', 'imagefill', 'imagecopy', 'imagecopyresampled',
-        ]);
+            'imagecolorallocatealpha', 'imagefill', 'imagecopy',
+        ]) && (($plan->width === $plan->sourceWidth && $plan->height === $plan->sourceHeight)
+            || function_exists('imagecopyresampled'));
     }
 
     private static function formatFlag(ImageFormat $mime): int

@@ -33,7 +33,7 @@ final class GdProcessor
     ): string {
         $source = SourceInspector::inspect($raw, $options, $limits);
         $plan = $options->geometry === null ? null : GdGeometry::plan($source, $options->geometry, $limits);
-        if ($plan !== null && !GdCapabilities::supportsGeometry()) {
+        if ($plan !== null && !GdCapabilities::supportsGeometry($plan)) {
             throw new ImageProcessingException('Native image geometry operations are unavailable.');
         }
         if ($options->lossless && !defined('IMG_WEBP_LOSSLESS')) {

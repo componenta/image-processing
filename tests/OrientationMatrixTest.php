@@ -149,3 +149,16 @@ test('EXIF directory offsets and counts are checked before native parsing', func
     expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))
         ->toThrow(ImageProcessingException::class);
 })->with(['offset before TIFF header', 'offset outside segment', 'directory entries exceed segment']);
+
+
+test('native EXIF validation rejects damaged non-orientation metadata despite a valid orientation entry', function (): void {
+    $raw = processingOrientationFixture(1, true);
+    $tiff = 'II' . pack('vVv', 42, 8, 2)
+        . pack('vvVv', 0x0112, 3, 1, 6) . "\0\0"
+        . pack('vvVV', 0x010e, 2, 100, 0x7fffffff)
+        . pack('V', 0);
+    $payload = "Exif\0\0" . $tiff;
+    $raw = substr_replace($raw, "\xff\xe1" . pack('n', strlen($payload) + 2) . $payload, 2, unpack('nlength', $raw, 4)['length'] + 2);
+    expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'])))
+        ->toThrow(ImageProcessingException::class);
+});
