@@ -20,6 +20,8 @@ final class JpegOrientation
             return 1;
         }
 
+        self::assertOrientationTag($tiff);
+
         // The APP1 TIFF payload is at most 65,527 bytes. Parse only that block,
         // without unrelated XMP APP1 segments or the JPEG image data.
         $stream = fopen('php://memory', 'w+b');
@@ -40,6 +42,57 @@ final class JpegOrientation
         } finally {
             if (is_resource($stream)) {
                 fclose($stream);
+            }
+        }
+    }
+
+    /**
+     * Native EXIF parsing collapses duplicate tags and may treat an empty
+     * Orientation value as absent. Check only the IFD0 table and orientation
+     * entry; the native reader still handles the remaining EXIF metadata.
+     * @throws ImageProcessingException
+     */
+    private static function assertOrientationTag(string $tiff): void
+    {
+        $size = strlen($tiff);
+        $order = substr($tiff, 0, 2);
+        if ($size < 8 || ($order !== 'II' && $order !== 'MM')) {
+            throw new ImageProcessingException('Invalid JPEG EXIF TIFF header.');
+        }
+        $short = $order === 'II' ? 'v' : 'n';
+        $long = $order === 'II' ? 'V' : 'N';
+        if (unpack($short . 'magic', $tiff, 2)['magic'] !== 42) {
+            throw new ImageProcessingException('Invalid JPEG EXIF TIFF header.');
+        }
+
+        $offset = unpack($long . 'offset', $tiff, 4)['offset'];
+        if ($offset < 8 || $offset > $size - 6) {
+            throw new ImageProcessingException('Invalid JPEG EXIF IFD0 offset.');
+        }
+        $count = unpack($short . 'count', $tiff, $offset)['count'];
+        $offset += 2;
+        // Each directory entry occupies 12 bytes; the four-byte next-IFD
+        // pointer must also fit. No allocation depends on a declared count.
+        if ($count > intdiv($size - $offset - 4, 12)) {
+            throw new ImageProcessingException('Truncated JPEG EXIF IFD0 directory.');
+        }
+
+        $hasOrientation = false;
+        for ($index = 0; $index < $count; ++$index, $offset += 12) {
+            if (unpack($short . 'tag', $tiff, $offset)['tag'] !== 0x0112) {
+                continue;
+            }
+            if ($hasOrientation) {
+                throw new ImageProcessingException('Duplicate JPEG EXIF orientation tag.');
+            }
+            $hasOrientation = true;
+            if (unpack($short . 'type', $tiff, $offset + 2)['type'] !== 3
+                || unpack($long . 'count', $tiff, $offset + 4)['count'] !== 1) {
+                throw new ImageProcessingException('Invalid JPEG EXIF orientation tag type or count.');
+            }
+            $value = unpack($short . 'orientation', $tiff, $offset + 8)['orientation'];
+            if ($value < 1 || $value > 8) {
+                throw new ImageProcessingException('Invalid JPEG orientation.');
             }
         }
     }
