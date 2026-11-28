@@ -7,31 +7,76 @@ namespace Componenta\Image\Processing\Benchmarks;
 use Componenta\Image\Processing\GdProcessor;
 use Componenta\Image\Processing\ImageProcessingOptions;
 use PhpBench\Attributes as Bench;
+use RuntimeException;
 
 #[Bench\BeforeMethods('prepare')]
-#[Bench\Revs(5)]
+#[Bench\ParamProviders('cases')]
+#[Bench\Revs(1)]
 #[Bench\Iterations(3)]
 final class GdProcessorBench
 {
     private string $source;
     private ImageProcessingOptions $options;
 
-    public function prepare(): void
+    /** @param array{source: string, target: string, size: int} $params */
+    public function prepare(array $params): void
     {
-        $image = imagecreatetruecolor(512, 512);
-        imagefilledrectangle($image, 0, 0, 511, 511, imagecolorallocate($image, 70, 120, 200));
+        $size = $params['size'];
+        $image = imagecreatetruecolor($size, $size);
+        if (!$image instanceof \GdImage) {
+            throw new RuntimeException('Unable to allocate fixture.');
+        }
+        for ($y = 0; $y < $size; $y += 32) {
+            for ($x = 0; $x < $size; $x += 32) {
+                $color = imagecolorallocate($image, $x % 251, $y % 253, ($x + $y) % 255);
+                imagefilledrectangle($image, $x, $y, $x + 31, $y + 31, $color);
+            }
+        }
         ob_start();
         try {
-            imagepng($image);
-            $this->source = (string) ob_get_contents();
+            $ok = match ($params['source']) {
+                'jpeg' => imagejpeg($image, null, 90),
+                'png' => imagepng($image, null, 6),
+                'webp' => imagewebp($image, null, 90),
+                'avif' => imageavif($image, null, 90),
+                'bmp' => imagebmp($image),
+            };
+            $source = ob_get_contents();
+            if (!$ok || !is_string($source) || $source === '') {
+                throw new RuntimeException('Unable to encode fixture.');
+            }
+            $this->source = $source;
         } finally {
             ob_end_clean();
         }
-        $this->options = new ImageProcessingOptions('image/jpeg', ['image/png'], 82);
+
+        $this->options = new ImageProcessingOptions(
+            'image/' . $params['target'],
+            ['image/' . $params['source']],
+            $params['target'] === 'png' ? 6 : 82,
+        );
     }
 
-    public function benchPngToJpeg(): void
+    public function benchProcess(): void
     {
         GdProcessor::process($this->source, $this->options);
+    }
+
+    /** @return iterable<string, array{source: string, target: string, size: int}> */
+    public function cases(): iterable
+    {
+        foreach (['jpeg', 'png', 'webp', 'avif', 'bmp'] as $source) {
+            foreach (['jpeg', 'png', 'webp', 'avif'] as $target) {
+                $sourceMime = 'image/' . $source;
+                if (!function_exists('image' . $source) || !GdProcessor::supports($sourceMime, [$sourceMime], 'image/' . $target)) {
+                    continue;
+                }
+                foreach ([128, 1024] as $size) {
+                    yield sprintf('%s-%s-%d', $source, $target, $size) => [
+                        'source' => $source, 'target' => $target, 'size' => $size,
+                    ];
+                }
+            }
+        }
     }
 }
