@@ -64,3 +64,5 @@ $result = $processor->process($bytes, $options);
 ## Разработка
 
 `composer check` — Pest и PHPStan на PHP 8.4/8.5. Тесты контракта выполняются без GD и EXIF.
+
+В `ImageProcessingOptions` используются канонические MIME-типы: `image/jpeg`, а не `image/jpg` или `image/pjpeg`; `image/png`, а не `image/x-png`. Неизвестные конкретные MIME-типы по-прежнему допустимы.

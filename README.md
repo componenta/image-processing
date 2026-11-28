@@ -19,7 +19,7 @@ PHP 8.4 or newer.
 
 `new ImageProcessingOptions(string|ImageEncodingOptionsInterface $encoding, array $allowedSourceMimeTypes, ?ImageGeometryOptions $geometry = null)`.
 
-The first argument is a canonical concrete target MIME type (engine defaults), or an immutable encoding configuration providing that type. The source allowlist is nonempty and is snapshotted without retaining reference slots. MIME types are validated syntactically, not against a codec list. Read-only properties: targetMimeType, encodingOptions, allowedSourceMimeTypes, geometry.
+The first argument is a canonical concrete target MIME type (engine defaults), or an immutable encoding configuration providing that type. The source allowlist is nonempty and is snapshotted without retaining reference slots. MIME types must be lowercase concrete names without known aliases (for example `image/jpeg`, not `image/jpg` or `image/pjpeg`). Unknown concrete names are accepted; there is no codec list. Read-only properties: targetMimeType, encodingOptions, allowedSourceMimeTypes, geometry.
 
 ### ImageEncodingOptionsInterface
 

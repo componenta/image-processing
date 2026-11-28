@@ -50,7 +50,8 @@ final readonly class ImageProcessingOptions
 
     private static function isConcreteImageMimeType(string $mime): bool
     {
-        // Validate the identifier's form, not membership in a codec or MIME registry.
-        return preg_match('/\Aimage\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\z/D', $mime) === 1;
+        // Reject known aliases in canonical processing policies, while accepting unregistered formats.
+        return MimeTypeAliases::normalize($mime) === $mime
+            && preg_match('/\Aimage\/[a-z0-9][a-z0-9!#$&^_.+-]{0,126}\z/D', $mime) === 1;
     }
 }

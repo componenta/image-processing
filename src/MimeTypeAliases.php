@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace Componenta\Image\Processing;
 
-/** Canonicalizes the image MIME aliases accepted by the GD codecs. */
+/** Canonicalizes recognized image MIME aliases without restricting custom formats. */
 final class MimeTypeAliases
 {
     private function __construct() {}
 
     public static function normalize(string $mimeType): string
     {
-        return match (strtolower(trim($mimeType, " \t"))) {
-            'image/pjpeg' => 'image/jpeg',
+        $normalized = strtolower(trim($mimeType, " \t"));
+        return match ($normalized) {
+            'image/jpg', 'image/pjpeg' => 'image/jpeg',
             'image/x-png' => 'image/png',
             'image/x-ms-bmp' => 'image/bmp',
-            default => strtolower(trim($mimeType, " \t")),
+            default => $normalized,
         };
     }
 }

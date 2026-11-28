@@ -77,8 +77,18 @@ test('normalizes known MIME aliases without restricting new formats', function (
     expect(MimeTypeAliases::normalize($input))->toBe($expected);
 })->with([
     [' IMAGE/PJPEG ', 'image/jpeg'],
+    [' IMAGE/JPG ', 'image/jpeg'],
     ['image/x-png', 'image/png'],
     ['image/x-ms-bmp', 'image/bmp'],
     ['image/webp', 'image/webp'],
     ['IMAGE/JXL', 'image/jxl'],
 ]);
+
+test('canonical processing policies reject known aliases in both source and target', function (string $alias): void {
+    expect(fn() => new ImageProcessingOptions($alias, ['image/png']))->toThrow(InvalidArgumentException::class);
+    expect(fn() => new ImageProcessingOptions('image/webp', [$alias]))->toThrow(InvalidArgumentException::class);
+    $encoding = new class($alias) implements \Componenta\Image\Processing\ImageEncodingOptionsInterface {
+        public function __construct(public readonly string $targetMimeType) {}
+    };
+    expect(fn() => new ImageProcessingOptions($encoding, ['image/png']))->toThrow(InvalidArgumentException::class);
+})->with(['image/jpg', 'image/pjpeg', 'image/x-png', 'image/x-ms-bmp']);
