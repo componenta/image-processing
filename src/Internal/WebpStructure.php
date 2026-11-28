@@ -26,6 +26,7 @@ final class WebpStructure
         $end = 8 + $riffSize;
         $hasExtendedHeader = false;
         $hasImage = false;
+        $hasAlpha = false;
         for ($offset = 12; $offset < $end;) {
             $remaining = $end - $offset;
             if ($remaining < 8) {
@@ -52,7 +53,17 @@ final class WebpStructure
                 if ((ord($raw[$payload]) & 0x02) !== 0) {
                     throw new ImageProcessingException('Animated WebP is not supported.');
                 }
+            } elseif ($type === 'ALPH') {
+                // The still-image alpha subchunk is optional, but must precede
+                // the lossy image bitstream and must not be repeated.
+                if (!$hasExtendedHeader || $hasAlpha || $hasImage || $length < 1) {
+                    throw new ImageProcessingException('Invalid, duplicate or misplaced WebP alpha chunk.');
+                }
+                $hasAlpha = true;
             } elseif ($type === 'VP8 ' || $type === 'VP8L') {
+                if ($type === 'VP8L' && $hasAlpha) {
+                    throw new ImageProcessingException('A WebP lossless bitstream must not have a separate alpha chunk.');
+                }
                 if ($hasImage) {
                     throw new ImageProcessingException('Multiple WebP image bitstreams are not supported.');
                 }

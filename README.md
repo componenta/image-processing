@@ -48,6 +48,14 @@ Normalizes recognized aliases and ASCII case/edge spaces. This is not general MI
 
 Classes under `Internal` are not supported public API. File and stream acquisition, operation-specific options and error translation belong to callers.
 
+## Processing limitations
+
+- The library re-encodes pixels using GD; original metadata, ICC profiles, HDR, and original bit depth are not guaranteed to be preserved. It is not a color-management or full format-validation library.
+- PNG-to-PNG processing rejects 16-bit input. Conversion of 16-bit PNG without a color key reduces precision; 16-bit color-key transparency is unsupported.
+- GD can round PNG alpha by one 8-bit sample value; AVIF alpha precision depends on native encoder quality. Alpha preservation for 32-bit BMP is not guaranteed.
+- JPEG output composites transparency onto white. Ambiguous reconstruction data, including duplicate or misplaced WebP alpha chunks, is rejected.
+- Byte and geometry limits do not bound total native memory or processing time. For untrusted uploads, apply independent process-level limits and isolation.
+
 ## Development
 
 `composer check` runs Pest and PHPStan; `composer bench` runs PHPBench. CI targets PHP 8.4 and 8.5.

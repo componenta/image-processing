@@ -136,6 +136,7 @@ test('WebP still-image guard ignores unflagged animation control and permits val
 });
 
 
+/** @return array{string, string, string, string} */
 function webpExplicitAlphaFixture(): array
 {
     $bitstream = webpStructureBitstream(webpFramingFixture());
@@ -174,3 +175,20 @@ test('WebP preserves valid alpha with metadata before or after reconstruction ch
     expect(imagecolorsforindex($decoded, imagecolorat($decoded, 4, 12))['alpha'])->toBe(127);
     expect(imagecolorsforindex($decoded, imagecolorat($decoded, 28, 12))['alpha'])->toBe(0);
 });
+
+
+test('WebP rejects conflicting or incomplete reconstruction alpha framing', function (string $kind): void {
+    if (!GdProcessor::supports('image/webp', ['image/webp'], 'image/png')) {
+        $this->markTestSkipped('WebP decoding unavailable.');
+    }
+    [$header, $alpha, , $bitstream] = webpExplicitAlphaFixture();
+    $image = imagecreatetruecolor(32, 24);
+    $lossless = webpStructureBitstream(EncodedOutput::capture(static fn(): bool => imagewebp($image, null, IMG_WEBP_LOSSLESS)));
+    $source = webpStructureContainer(match ($kind) {
+        'without extended header' => $alpha . $bitstream,
+        'before extended header' => $alpha . $header . $bitstream,
+        'empty alpha' => $header . webpStructureChunk('ALPH', '') . $bitstream,
+        'alpha with lossless bitstream' => $header . $alpha . $lossless,
+    });
+    expect(fn() => WebpStructure::assertStatic($source))->toThrow(ImageProcessingException::class);
+})->with(['without extended header', 'before extended header', 'empty alpha', 'alpha with lossless bitstream']);
