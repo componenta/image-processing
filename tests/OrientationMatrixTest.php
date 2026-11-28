@@ -38,7 +38,7 @@ test('all EXIF orientations preserve visual corner positions', function (int $or
             : 4 + unpack('n', $source, 4)[1];
         $source = substr_replace($source, $xmp, $offset, 0);
     }
-    $result = GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/jpeg'], 6));
+    $result = GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6));
     $decoded = imagecreatefromstring($result);
     expect($decoded)->toBeInstanceOf(GdImage::class);
     $width = $orientation >= 5 ? 24 : 40;
@@ -75,7 +75,7 @@ test('all EXIF orientations preserve visual corner positions', function (int $or
 ])->with(['without XMP' => 'none', 'XMP before EXIF' => 'before', 'XMP after EXIF' => 'after']);
 
 test('rotation is subject to both dimension limits', function (): void {
-    expect(fn() => GdProcessor::process(processingOrientationFixture(6, true), new ImageProcessingOptions('image/png', ['image/jpeg'], 6), new ImageProcessingLimits(maxHeight: 30)))
+    expect(fn() => GdProcessor::process(processingOrientationFixture(6, true), new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6), new ImageProcessingLimits(maxHeight: 30)))
         ->toThrow(ImageProcessingException::class, 'Oriented image dimensions');
 });
 
@@ -84,7 +84,7 @@ test('malformed EXIF and invalid orientation remain rejected', function (string 
     if ($kind === 'invalid TIFF alignment') {
         $source = substr_replace($source, 'ZZ', 12, 2);
     }
-    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/jpeg'], 6)))->toThrow(ImageProcessingException::class);
+    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))->toThrow(ImageProcessingException::class);
 })->with(['invalid orientation', 'invalid TIFF alignment']);
 
 
@@ -95,7 +95,7 @@ test('JPEG rejects ambiguous duplicate EXIF metadata rather than choosing an arb
     $segment = substr($second, 2, $length + 2);
     $source = substr_replace($source, $segment, 4 + unpack('nlength', $source, 4)['length'], 0);
     expect(getimagesizefromstring($source)['mime'])->toBe('image/jpeg');
-    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/jpeg'], 6)))
+    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))
         ->toThrow(ImageProcessingException::class, 'Duplicate JPEG EXIF');
 })->with([true, false])->with([true, false]);
 
@@ -121,19 +121,19 @@ function processingOrientationTagFixture(bool $littleEndian, array $entries): st
 
 test('EXIF orientation cannot be shadowed by duplicate directory entries', function (bool $littleEndian, int $first, int $second): void {
     $raw = processingOrientationTagFixture($littleEndian, [[3, 1, $first], [3, 1, $second]]);
-    expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'], 6)))
+    expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))
         ->toThrow(ImageProcessingException::class, 'Duplicate JPEG EXIF orientation tag');
 })->with([true, false])->with([[1, 6], [6, 1], [1, 1]]);
 
 test('orientation requires one inline TIFF SHORT value', function (bool $littleEndian, int $type, int $count): void {
     $raw = processingOrientationTagFixture($littleEndian, [[$type, $count, 6]]);
-    expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'], 6)))
+    expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))
         ->toThrow(ImageProcessingException::class, 'Invalid JPEG EXIF orientation tag type or count');
 })->with([true, false])->with([[4, 1], [8, 1], [3, 0], [3, 2]]);
 
 test('valid EXIF without an orientation tag uses the original geometry', function (bool $littleEndian): void {
     $raw = processingOrientationTagFixture($littleEndian, []);
-    $output = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'], 6));
+    $output = GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6));
     $decoded = imagecreatefromstring($output);
     expect($decoded)->toBeInstanceOf(GdImage::class);
     expect([imagesx($decoded), imagesy($decoded)])->toBe([40, 24]);
@@ -146,6 +146,6 @@ test('EXIF directory offsets and counts are checked before native parsing', func
         'offset outside segment' => substr_replace($raw, pack('V', 0xffffffff), 16, 4),
         'directory entries exceed segment' => substr_replace($raw, pack('v', 0xffff), 20, 2),
     };
-    expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'], 6)))
+    expect(fn() => GdProcessor::process($raw, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))
         ->toThrow(ImageProcessingException::class);
 })->with(['offset before TIFF header', 'offset outside segment', 'directory entries exceed segment']);

@@ -15,9 +15,9 @@ if ($raw === false) {
     throw new RuntimeException('Invalid fixture.');
 }
 
-$support = GdProcessor::supports($source, [$source], $target);
+$support = GdProcessor::supports($source, $target);
 try {
-    $result = GdProcessor::process($raw, new ImageProcessingOptions($target, [$source], $target === 'image/png' ? 6 : 82));
+    $result = GdProcessor::process($raw, new ImageProcessingOptions($target, [$source], quality: $target === 'image/png' ? null : 82, compressionLevel: $target === 'image/png' ? 6 : null));
     $outcome = $result !== '' ? 'success' : 'empty';
 } catch (ImageProcessingException) {
     $outcome = 'processing-error';

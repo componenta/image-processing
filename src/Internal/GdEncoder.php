@@ -19,12 +19,13 @@ final class GdEncoder
     public static function encode(GdImage $image, ImageProcessingOptions $options, ImageProcessingLimits $limits): string
     {
         $target = ImageFormat::from($options->targetMimeType);
-        $quality = $options->quality;
+        $quality = $options->quality ?? ($target === ImageFormat::Jpeg ? 82 : 80);
+        $compressionLevel = $options->compressionLevel ?? 6;
         $avifSpeed = $options->avifSpeed;
         $encoded = EncodedOutput::capture(static fn(): bool => NativeOperation::run(static fn(): bool => match ($target) {
             ImageFormat::Jpeg => imagejpeg($image, null, $quality),
-            ImageFormat::Png => imagepng($image, null, $quality),
-            ImageFormat::Webp => imagewebp($image, null, $quality),
+            ImageFormat::Png => imagepng($image, null, $compressionLevel),
+            ImageFormat::Webp => imagewebp($image, null, $options->lossless ? IMG_WEBP_LOSSLESS : $quality),
             ImageFormat::Avif => imageavif($image, null, $quality, $avifSpeed ?? -1),
             ImageFormat::Bmp => throw new ImageProcessingException('Unsupported encoding format.'),
         }), $limits->maxOutputBytes);

@@ -59,13 +59,13 @@ test('encoder failure and thrown exceptions cannot leak output to the caller', f
 })->with(['returns false', 'throws']);
 
 test('public processor enforces the exact encoded byte limit independently for every encoder', function (string $target): void {
-    if (!GdProcessor::supports('image/png', ['image/png'], $target)) {
+    if (!GdProcessor::supports('image/png', $target)) {
         $this->markTestSkipped('Native codec unavailable.');
     }
     $image = imagecreatetruecolor(24, 16);
     imagefilledrectangle($image, 0, 0, 11, 15, imagecolorallocate($image, 220, 40, 30));
     $raw = EncodedOutput::capture(static fn(): bool => imagepng($image));
-    $options = new ImageProcessingOptions($target, ['image/png'], $target === 'image/png' ? 6 : 82);
+    $options = new ImageProcessingOptions($target, ['image/png'], quality: $target === 'image/png' ? null : 82, compressionLevel: $target === 'image/png' ? 6 : null);
     $result = GdProcessor::process($raw, $options);
     expect(GdProcessor::process($raw, $options, new ImageProcessingLimits(maxOutputBytes: strlen($result))))->toBe($result);
     expect(fn() => GdProcessor::process($raw, $options, new ImageProcessingLimits(maxOutputBytes: strlen($result) - 1)))

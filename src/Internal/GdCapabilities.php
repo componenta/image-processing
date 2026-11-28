@@ -60,6 +60,15 @@ final class GdCapabilities
         ]);
     }
 
+    public static function supportsGeometry(): bool
+    {
+        return self::hasFunctions([
+            'imageistruecolor', 'imagepalettetotruecolor', 'imagecolortransparent',
+            'imagecreatetruecolor', 'imagealphablending', 'imagesavealpha',
+            'imagecolorallocatealpha', 'imagefill', 'imagecopy', 'imagecopyresampled',
+        ]);
+    }
+
     private static function formatFlag(ImageFormat $mime): int
     {
         return match ($mime) {

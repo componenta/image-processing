@@ -53,7 +53,8 @@ final class GdProcessorBench
         $this->options = new ImageProcessingOptions(
             'image/' . $params['target'],
             ['image/' . $params['source']],
-            $params['target'] === 'png' ? 6 : 82,
+            quality: $params['target'] === 'png' ? null : 82,
+            compressionLevel: $params['target'] === 'png' ? 6 : null,
         );
     }
 
@@ -68,7 +69,7 @@ final class GdProcessorBench
         foreach (['jpeg', 'png', 'webp', 'avif', 'bmp'] as $source) {
             foreach (['jpeg', 'png', 'webp', 'avif'] as $target) {
                 $sourceMime = 'image/' . $source;
-                if (!function_exists('image' . $source) || !GdProcessor::supports($sourceMime, [$sourceMime], 'image/' . $target)) {
+                if (!function_exists('image' . $source) || !GdProcessor::supports($sourceMime, 'image/' . $target)) {
                     continue;
                 }
                 foreach ([128, 1024] as $size) {

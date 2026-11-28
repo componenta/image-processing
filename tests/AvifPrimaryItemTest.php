@@ -10,7 +10,7 @@ use Componenta\Image\Processing\ImageProcessingOptions;
 // libavif 1.2.1 decodes the primary item as 32x16. Only the associated irot
 // property differs between fixtures; the actual AV1 samples are unchanged.
 test('AVIF display checks apply to the primary image, not its unused thumbnail', function (string $fixture, bool $rotatedPrimary): void {
-    if (!GdProcessor::supports('image/avif', ['image/avif'], 'image/png')) {
+    if (!GdProcessor::supports('image/avif', 'image/png')) {
         $this->markTestSkipped('AVIF decoding unavailable.');
     }
     $source = base64_decode($fixture, true);
@@ -21,12 +21,12 @@ test('AVIF display checks apply to the primary image, not its unused thumbnail',
     expect($native)->toBeInstanceOf(GdImage::class);
     expect([imagesx($native), imagesy($native)])->toBe([32, 16]);
     if ($rotatedPrimary) {
-        expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/avif'], 6)))
+        expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/avif'], compressionLevel: 6)))
             ->toThrow(ImageProcessingException::class, 'AVIF display transformation');
 
         return;
     }
-    $result = GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/avif'], 6));
+    $result = GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/avif'], compressionLevel: 6));
     $output = imagecreatefromstring($result);
     expect($output)->toBeInstanceOf(GdImage::class);
     expect([imagesx($output), imagesy($output)])->toBe([32, 16]);

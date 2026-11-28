@@ -9,7 +9,7 @@ use Componenta\Image\Processing\ImageProcessingOptions;
 // Independently encoded with libavif 1.2.1, 16x8 RGB test pattern, sRGB.
 // Display properties are real, associated BMFF properties, not byte-string markers.
 test('rejects AVIF display transformations that GD cannot preserve', function (string $fixture): void {
-    if (!GdProcessor::supports('image/avif', ['image/avif'], 'image/png')) {
+    if (!GdProcessor::supports('image/avif', 'image/png')) {
         $this->markTestSkipped('AVIF decoding is unavailable.');
     }
     $source = base64_decode($fixture, true);
@@ -18,7 +18,7 @@ test('rejects AVIF display transformations that GD cannot preserve', function (s
     expect($info['mime'])->toBe('image/avif');
     expect([$info[0], $info[1]])->toBe([16, 8]);
     expect(imagecreatefromstring($source))->toBeInstanceOf(GdImage::class);
-    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/avif'], 6)))->toThrow(ImageProcessingException::class, 'AVIF display transformation');
+    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/avif'], compressionLevel: 6)))->toThrow(ImageProcessingException::class, 'AVIF display transformation');
 })->with([
     'rot90' => 'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUEAAAD1bWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAEdAAAATwAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAAB0aXBycAAAAFRpcGNvAAAAFGlzcGUAAAAAAAAAEAAAAAgAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBIAAAAAAAE2NvbHJuY2x4AAEADQAGgAAAAAlpcm90AQAAABhpcG1hAAAAAAAAAAEAAQUBAoMEhQAAAFdtZGF0EgAKCDgMv7CAhoNIMkEQAAC2/DKKRUfv7QAHvcCc3HKkUiZqNc9L66YgjKTxMpY9hs8OQ0nTh0dKC2gXfj+JaBERiary4f9m//yuelWA+A==',
     'mirror' => 'AAAAIGZ0eXBhdmlmAAAAAGF2aWZtaWYxbWlhZk1BMUEAAAD1bWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAOcGl0bQAAAAAAAQAAAB5pbG9jAAAAAEQAAAEAAQAAAAEAAAEdAAAATwAAAChpaW5mAAAAAAABAAAAGmluZmUCAAAAAAEAAGF2MDFDb2xvcgAAAAB0aXBycAAAAFRpcGNvAAAAFGlzcGUAAAAAAAAAEAAAAAgAAAAQcGl4aQAAAAADCAgIAAAADGF2MUOBIAAAAAAAE2NvbHJuY2x4AAEADQAGgAAAAAlpbWlyAQAAABhpcG1hAAAAAAAAAAEAAQUBAoMEhQAAAFdtZGF0EgAKCDgMv7CAhoNIMkEQAAC2/DKKRUfv7QAHvcCc3HKkUiZqNc9L66YgjKTxMpY9hs8OQ0nTh0dKC2gXfj+JaBERiary4f9m//yuelWA+A==',
@@ -29,11 +29,11 @@ test('rejects AVIF display transformations that GD cannot preserve', function (s
 ]);
 
 test('identity AVIF display properties are accepted', function (string $fixture): void {
-    if (!GdProcessor::supports('image/avif', ['image/avif'], 'image/png')) {
+    if (!GdProcessor::supports('image/avif', 'image/png')) {
         $this->markTestSkipped('AVIF decoding is unavailable.');
     }
     $source = base64_decode($fixture, true);
-    $result = GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/avif'], 6));
+    $result = GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/avif'], compressionLevel: 6));
     $output = imagecreatefromstring($result);
     expect($output)->toBeInstanceOf(GdImage::class);
     expect([imagesx($output), imagesy($output)])->toBe([16, 8]);

@@ -25,7 +25,7 @@ function webpFramingAppend(string $raw, string $tail): string
 }
 
 test('WebP rejects incomplete RIFF framing even after valid image data', function (string $kind): void {
-    if (!GdProcessor::supports('image/webp', ['image/webp'], 'image/png')) {
+    if (!GdProcessor::supports('image/webp', 'image/png')) {
         $this->markTestSkipped('WebP decoding unavailable.');
     }
     $raw = webpFramingFixture();
@@ -37,14 +37,14 @@ test('WebP rejects incomplete RIFF framing even after valid image data', functio
         'nonzero padding' => webpFramingAppend($raw, 'JUNK' . pack('V', 1) . 'xy'),
         'empty RIFF with trailing pixels' => 'RIFF' . pack('V', 4) . substr($raw, 8),
     };
-    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], 6)))->toThrow(ImageProcessingException::class);
+    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], compressionLevel: 6)))->toThrow(ImageProcessingException::class);
 })->with([
     'declared bytes missing', 'partial chunk header', 'chunk exceeds RIFF boundary',
     'missing padding', 'nonzero padding', 'empty RIFF with trailing pixels',
 ]);
 
 test('WebP accepts complete padded chunks and ignores bytes after the declared RIFF envelope', function (string $kind): void {
-    if (!GdProcessor::supports('image/webp', ['image/webp'], 'image/png')) {
+    if (!GdProcessor::supports('image/webp', 'image/png')) {
         $this->markTestSkipped('WebP decoding unavailable.');
     }
     $raw = webpFramingFixture();
@@ -54,7 +54,7 @@ test('WebP accepts complete padded chunks and ignores bytes after the declared R
         'odd chunk with padding' => webpFramingAppend($raw, 'JUNK' . pack('V', 1) . "x\0"),
         'trailing bytes' => $raw . 'EXIF' . pack('V', 100) . 'ignored',
     };
-    $result = GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], 6));
+    $result = GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], compressionLevel: 6));
     $decoded = imagecreatefromstring($result);
     expect($decoded)->toBeInstanceOf(GdImage::class);
     expect([imagesx($decoded), imagesy($decoded)])->toBe([32, 24]);
@@ -93,7 +93,7 @@ function webpStructureExtendedHeader(): string
 }
 
 test('WebP still-image structure rejects ambiguous reconstruction chunks', function (string $kind, string $message): void {
-    if (!GdProcessor::supports('image/webp', ['image/webp'], 'image/png')) {
+    if (!GdProcessor::supports('image/webp', 'image/png')) {
         $this->markTestSkipped('WebP decoding unavailable.');
     }
     $bitstream = webpStructureBitstream(webpFramingFixture());
@@ -108,7 +108,7 @@ test('WebP still-image structure rejects ambiguous reconstruction chunks', funct
     });
 
     expect(fn() => WebpStructure::assertStatic($source))->toThrow(ImageProcessingException::class, $message);
-    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], 6)))->toThrow(ImageProcessingException::class);
+    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], compressionLevel: 6)))->toThrow(ImageProcessingException::class);
 })->with([
     ['duplicate bitstream', 'Multiple WebP image bitstreams'],
     ['duplicate extended header', 'Invalid or duplicate WebP extended header'],
@@ -119,7 +119,7 @@ test('WebP still-image structure rejects ambiguous reconstruction chunks', funct
 ]);
 
 test('WebP still-image guard ignores unflagged animation control and permits valid lossless bitstreams', function (): void {
-    if (!GdProcessor::supports('image/webp', ['image/webp'], 'image/png')) {
+    if (!GdProcessor::supports('image/webp', 'image/png')) {
         $this->markTestSkipped('WebP decoding unavailable.');
     }
     $raw = webpFramingFixture();
@@ -127,12 +127,12 @@ test('WebP still-image guard ignores unflagged animation control and permits val
     // Section 2.7.1.1: ANIM alone is ignored when the animation flag is clear.
     $source = webpStructureContainer(webpStructureExtendedHeader() . webpStructureChunk('ANIM', str_repeat("\0", 6)) . $bitstream);
     WebpStructure::assertStatic($source);
-    expect(imagecreatefromstring(GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], 6))))->toBeInstanceOf(GdImage::class);
+    expect(imagecreatefromstring(GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], compressionLevel: 6))))->toBeInstanceOf(GdImage::class);
 
     $image = imagecreatetruecolor(32, 24);
     $lossless = EncodedOutput::capture(static fn(): bool => imagewebp($image, null, IMG_WEBP_LOSSLESS));
     WebpStructure::assertStatic($lossless);
-    expect(imagecreatefromstring(GdProcessor::process($lossless, new ImageProcessingOptions('image/png', ['image/webp'], 6))))->toBeInstanceOf(GdImage::class);
+    expect(imagecreatefromstring(GdProcessor::process($lossless, new ImageProcessingOptions('image/png', ['image/webp'], compressionLevel: 6))))->toBeInstanceOf(GdImage::class);
 });
 
 
@@ -150,7 +150,7 @@ function webpExplicitAlphaFixture(): array
 }
 
 test('WebP rejects duplicate and late alpha chunks rather than discarding transparency', function (string $kind): void {
-    if (!GdProcessor::supports('image/webp', ['image/webp'], 'image/png')) {
+    if (!GdProcessor::supports('image/webp', 'image/png')) {
         $this->markTestSkipped('WebP decoding unavailable.');
     }
     [$header, $alpha, $opaque, $bitstream] = webpExplicitAlphaFixture();
@@ -160,17 +160,17 @@ test('WebP rejects duplicate and late alpha chunks rather than discarding transp
         'second alpha after pixels' => $header . $alpha . $bitstream . $opaque,
     });
 
-    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], 6)))
+    expect(fn() => GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], compressionLevel: 6)))
         ->toThrow(ImageProcessingException::class);
 })->with(['duplicate alpha', 'late alpha', 'second alpha after pixels']);
 
 test('WebP preserves valid alpha with metadata before or after reconstruction chunks', function (): void {
-    if (!GdProcessor::supports('image/webp', ['image/webp'], 'image/png')) {
+    if (!GdProcessor::supports('image/webp', 'image/png')) {
         $this->markTestSkipped('WebP decoding unavailable.');
     }
     [$header, $alpha, , $bitstream] = webpExplicitAlphaFixture();
     $source = webpStructureContainer($header . webpStructureChunk('JUNK', 'before') . $alpha . $bitstream . webpStructureChunk('JUNK', 'after'));
-    $decoded = imagecreatefromstring(GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], 6)));
+    $decoded = imagecreatefromstring(GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/webp'], compressionLevel: 6)));
     expect($decoded)->toBeInstanceOf(GdImage::class);
     expect(imagecolorsforindex($decoded, imagecolorat($decoded, 4, 12))['alpha'])->toBe(127);
     expect(imagecolorsforindex($decoded, imagecolorat($decoded, 28, 12))['alpha'])->toBe(0);
@@ -178,7 +178,7 @@ test('WebP preserves valid alpha with metadata before or after reconstruction ch
 
 
 test('WebP rejects conflicting or incomplete reconstruction alpha framing', function (string $kind): void {
-    if (!GdProcessor::supports('image/webp', ['image/webp'], 'image/png')) {
+    if (!GdProcessor::supports('image/webp', 'image/png')) {
         $this->markTestSkipped('WebP decoding unavailable.');
     }
     [$header, $alpha, , $bitstream] = webpExplicitAlphaFixture();

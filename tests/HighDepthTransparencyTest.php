@@ -13,7 +13,7 @@ use Componenta\Image\Processing\Exception\ImageProcessingException;
 // GD strips those bytes and collapses distinct transparent and opaque colors.
 test('rejects high-depth PNG color keys before GD can collapse distinct samples', function (string $fixture, string $target): void {
     $mime = 'image/' . $target;
-    if (!GdProcessor::supports('image/png', ['image/png'], $mime)) {
+    if (!GdProcessor::supports('image/png', $mime)) {
         $this->markTestSkipped('Required codec unavailable.');
     }
     $source = base64_decode($fixture, true);
@@ -35,7 +35,7 @@ test('rejects high-depth PNG color keys before GD can collapse distinct samples'
 
 test('16-bit PNGs without a color key remain convertible', function (string $fixture, bool $alpha, string $target): void {
     $mime = 'image/' . $target;
-    if (!GdProcessor::supports('image/png', ['image/png'], $mime)) {
+    if (!GdProcessor::supports('image/png', $mime)) {
         $this->markTestSkipped('Required codec unavailable.');
     }
     $source = base64_decode($fixture, true);

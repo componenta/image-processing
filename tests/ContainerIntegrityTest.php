@@ -29,7 +29,7 @@ test('JPEG with valid dimensions but missing its end marker is rejected', functi
     expect(substr($jpeg, -2))->toBe("\xff\xd9");
     $truncated = substr($jpeg, 0, -2);
     expect(getimagesizefromstring($truncated)['mime'])->toBe('image/jpeg');
-    expect(fn() => GdProcessor::process($truncated, new ImageProcessingOptions('image/png', ['image/jpeg'], 6)))->toThrow(ImageProcessingException::class, 'missing its end marker');
+    expect(fn() => GdProcessor::process($truncated, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))->toThrow(ImageProcessingException::class, 'missing its end marker');
 })->with([false, true]);
 
 test('a JPEG marker in comment data is not a real end of image', function (): void {
@@ -38,12 +38,12 @@ test('a JPEG marker in comment data is not a real end of image', function (): vo
     $truncated = substr($jpeg, 0, 2) . "\xff\xfe" . pack('n', strlen($comment) + 2)
         . $comment . substr($jpeg, 2, -2);
     expect(getimagesizefromstring($truncated)['mime'])->toBe('image/jpeg');
-    expect(fn() => GdProcessor::process($truncated, new ImageProcessingOptions('image/png', ['image/jpeg'], 6)))->toThrow(ImageProcessingException::class);
+    expect(fn() => GdProcessor::process($truncated, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))->toThrow(ImageProcessingException::class);
 });
 
 test('complete baseline and progressive JPEG tolerate trailing data when re-encoding', function (bool $progressive): void {
     $jpeg = processingContainerFixture('jpeg', $progressive) . 'trailing bytes';
-    $output = GdProcessor::process($jpeg, new ImageProcessingOptions('image/png', ['image/jpeg'], 6));
+    $output = GdProcessor::process($jpeg, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6));
     $decoded = imagecreatefromstring($output);
     expect($decoded)->toBeInstanceOf(GdImage::class);
     expect(imagesx($decoded))->toBe(64);
@@ -63,7 +63,7 @@ test('an EOI byte pattern in a valid comment is not confused with the real end m
     $comment = "before\xff\xd9after";
     $source = substr($jpeg, 0, 2) . "\xff\xfe" . pack('n', strlen($comment) + 2)
         . $comment . substr($jpeg, 2);
-    $output = GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/jpeg'], 6));
+    $output = GdProcessor::process($source, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6));
     expect(imagecreatefromstring($output))->toBeInstanceOf(GdImage::class);
 });
 
@@ -71,5 +71,5 @@ test('JPEG segment bounds are checked even after an otherwise valid size header'
     $jpeg = processingContainerFixture('jpeg');
     $truncated = substr($jpeg, 0, -2) . "\xff\xfe\xff\xff\xff\xd9";
     expect(getimagesizefromstring($truncated)['mime'])->toBe('image/jpeg');
-    expect(fn() => GdProcessor::process($truncated, new ImageProcessingOptions('image/png', ['image/jpeg'], 6)))->toThrow(ImageProcessingException::class);
+    expect(fn() => GdProcessor::process($truncated, new ImageProcessingOptions('image/png', ['image/jpeg'], compressionLevel: 6)))->toThrow(ImageProcessingException::class);
 });

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Componenta\Image\Processing\Internal;
 
 use Componenta\Image\Processing\Exception\ImageProcessingException;
+use Componenta\Image\Processing\ImageProcessingOptions;
+use Componenta\Image\Processing\RgbColor;
 use GdImage;
 
 /** GD pixel representation and orientation preparation. @internal */
@@ -13,10 +15,11 @@ final class GdImagePreparer
     private function __construct() {}
 
     /** @throws ImageProcessingException */
-    public static function prepare(GdImage $image, SourceImageInfo $source, ImageFormat $target): GdImage
+    public static function prepare(GdImage $image, SourceImageInfo $source, ImageProcessingOptions $options, bool $geometryChanged): GdImage
     {
+        $target = ImageFormat::from($options->targetMimeType);
         if ($target === ImageFormat::Jpeg && $source->format !== ImageFormat::Jpeg) {
-            return self::flatten($image);
+            return self::flatten($image, $options->jpegBackground);
         }
         if ($target === ImageFormat::Webp || $target === ImageFormat::Avif) {
             if (!imageistruecolor($image)) {
@@ -27,7 +30,7 @@ final class GdImagePreparer
             }
             self::preserveAlpha($image);
         } elseif ($target === ImageFormat::Png && $source->format === ImageFormat::Png) {
-            self::preparePng($image, $source->rgbPng);
+            self::preparePng($image, $source->rgbPng && !$geometryChanged);
         } elseif ($target === ImageFormat::Png && imageistruecolor($image)) {
             if ($source->format === ImageFormat::Jpeg || ($source->format === ImageFormat::Bmp && $source->bits === 24)) {
                 NativeOperation::requireSuccess(static fn() => imagesavealpha($image, false), 'Failed to configure opaque PNG encoding.');
@@ -67,7 +70,7 @@ final class GdImagePreparer
     }
 
     /** @throws ImageProcessingException */
-    private static function flatten(GdImage $source): GdImage
+    private static function flatten(GdImage $source, ?RgbColor $color): GdImage
     {
         $width = imagesx($source);
         $height = imagesy($source);
@@ -75,7 +78,7 @@ final class GdImagePreparer
         if (!$canvas instanceof GdImage) {
             throw new ImageProcessingException('Failed to create JPEG canvas.');
         }
-        $background = NativeOperation::run(static fn() => imagecolorallocate($canvas, 255, 255, 255));
+        $background = NativeOperation::run(static fn() => imagecolorallocate($canvas, $color?->red ?? 255, $color?->green ?? 255, $color?->blue ?? 255));
         if ($background === false) {
             throw new ImageProcessingException('Failed to allocate JPEG background.');
         }
@@ -90,6 +93,27 @@ final class GdImagePreparer
     {
         $width = imagesx($source);
         $height = imagesy($source);
+        $canvas = self::transparentCanvas($width, $height);
+        NativeOperation::requireSuccess(static fn() => imagecopy($canvas, $source, 0, 0, 0, 0, $width, $height), 'Failed to expand color-key transparency.');
+
+        return $canvas;
+    }
+
+    /** @throws ImageProcessingException */
+    public static function prepareForGeometry(GdImage $image): GdImage
+    {
+        if (!imageistruecolor($image)) {
+            NativeOperation::requireSuccess(static fn() => imagepalettetotruecolor($image), 'Failed to convert image palette.');
+        } elseif (imagecolortransparent($image) >= 0) {
+            $image = self::expandColorKey($image);
+        }
+        self::preserveAlpha($image);
+        return $image;
+    }
+
+    /** @throws ImageProcessingException */
+    public static function transparentCanvas(int $width, int $height): GdImage
+    {
         $canvas = NativeOperation::run(static fn() => imagecreatetruecolor($width, $height));
         if (!$canvas instanceof GdImage) {
             throw new ImageProcessingException('Failed to allocate transparent canvas.');
@@ -100,8 +124,6 @@ final class GdImagePreparer
             throw new ImageProcessingException('Failed to allocate transparent color.');
         }
         NativeOperation::requireSuccess(static fn() => imagefill($canvas, 0, 0, $transparent), 'Failed to fill transparent canvas.');
-        NativeOperation::requireSuccess(static fn() => imagecopy($canvas, $source, 0, 0, 0, 0, $width, $height), 'Failed to expand color-key transparency.');
-
         return $canvas;
     }
 

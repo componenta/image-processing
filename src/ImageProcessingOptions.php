@@ -7,7 +7,7 @@ namespace Componenta\Image\Processing;
 use Componenta\Image\Processing\Internal\ImageFormat;
 use InvalidArgumentException;
 
-/** Encoding settings and the source-format allowlist. */
+/** Encoding settings, source-format policy and optional pixel geometry. */
 final readonly class ImageProcessingOptions
 {
     /** @var list<string> */
@@ -15,16 +15,20 @@ final readonly class ImageProcessingOptions
 
     /**
      * @param array<array-key, mixed> $allowedSourceMimeTypes Canonical source MIME types.
-     * @param int $quality PNG compression level (0–9) or lossy quality (0–100).
      * @throws InvalidArgumentException
      */
     public function __construct(
         public string $targetMimeType,
         array $allowedSourceMimeTypes,
-        public int $quality,
+        public ?int $quality = null,
+        public ?int $compressionLevel = null,
         public ?int $avifSpeed = null,
+        public bool $lossless = false,
+        public ?RgbColor $jpegBackground = null,
+        public ?ImageGeometryOptions $geometry = null,
     ) {
-        if (!(ImageFormat::tryFrom($targetMimeType)?->canEncode() ?? false)) {
+        $target = ImageFormat::tryFrom($targetMimeType);
+        if ($target === null || !$target->canEncode()) {
             throw new InvalidArgumentException('Unsupported target image format.');
         }
         if ($allowedSourceMimeTypes === [] || !array_is_list($allowedSourceMimeTypes)) {
@@ -35,15 +39,24 @@ final readonly class ImageProcessingOptions
             if (!is_string($mime) || ImageFormat::tryFrom($mime) === null) {
                 throw new InvalidArgumentException('Unsupported source image format.');
             }
-            // Detach reference slots held by the caller.
             $snapshot[] = $mime;
         }
         $this->allowedSourceMimeTypes = $snapshot;
-        if ($quality < 0 || $quality > ($targetMimeType === 'image/png' ? 9 : 100)) {
-            throw new InvalidArgumentException('Invalid image encoding quality or compression level.');
+
+        if ($quality !== null && ($target === ImageFormat::Png || $quality < 0 || $quality > 100)) {
+            throw new InvalidArgumentException('Lossy quality must be between 0 and 100 and is not available for PNG.');
         }
-        if ($avifSpeed !== null && ($targetMimeType !== 'image/avif' || $avifSpeed < 0 || $avifSpeed > 10)) {
+        if ($compressionLevel !== null && ($target !== ImageFormat::Png || $compressionLevel < 0 || $compressionLevel > 9)) {
+            throw new InvalidArgumentException('Compression level must be between 0 and 9 and is only available for PNG.');
+        }
+        if ($avifSpeed !== null && ($target !== ImageFormat::Avif || $avifSpeed < 0 || $avifSpeed > 10)) {
             throw new InvalidArgumentException('AVIF speed must be between 0 and 10 and is only available for AVIF.');
+        }
+        if ($lossless && ($target !== ImageFormat::Webp || $quality !== null)) {
+            throw new InvalidArgumentException('Lossless mode is only available for WebP and cannot be combined with lossy quality.');
+        }
+        if ($jpegBackground !== null && $target !== ImageFormat::Jpeg) {
+            throw new InvalidArgumentException('A JPEG background is only available for JPEG output.');
         }
     }
 }
