@@ -9,14 +9,14 @@ final class GdCapabilities
 {
     private function __construct() {}
 
-    public static function supports(string $source, string $target): bool
+    public static function supports(ImageFormat $source, ImageFormat $target): bool
     {
         $encoder = match ($target) {
-            'image/jpeg' => 'imagejpeg',
-            'image/png' => 'imagepng',
-            'image/webp' => 'imagewebp',
-            'image/avif' => 'imageavif',
-            default => null,
+            ImageFormat::Jpeg => 'imagejpeg',
+            ImageFormat::Png => 'imagepng',
+            ImageFormat::Webp => 'imagewebp',
+            ImageFormat::Avif => 'imageavif',
+            ImageFormat::Bmp => null,
         };
         if ($encoder === null || !self::hasFunctions([
             'imagetypes', 'imagecreatefromstring', 'getimagesizefromstring',
@@ -35,13 +35,13 @@ final class GdCapabilities
 
         // A codec pair must be able to handle all its supported image features.
         // The EXIF requirement only applies to JPEG input, not JPEG output.
-        if ($source === 'image/jpeg' && !self::hasFunctions([
+        if ($source === ImageFormat::Jpeg && !self::hasFunctions([
             'exif_read_data', 'fopen', 'fwrite', 'rewind', 'fclose', 'imageflip', 'imagerotate',
         ])) {
             return false;
         }
-        if ($target === 'image/jpeg') {
-            return $source === 'image/jpeg' || self::hasFunctions([
+        if ($target === ImageFormat::Jpeg) {
+            return $source === ImageFormat::Jpeg || self::hasFunctions([
                 'imagecreatetruecolor', 'imagecolorallocate', 'imagefill', 'imagecopy',
             ]);
         }
@@ -50,8 +50,8 @@ final class GdCapabilities
         ])) {
             return false;
         }
-        if ($target === 'image/png') {
-            return $source !== 'image/png' || self::hasFunctions(['imagecolorsforindex', 'imagecolorset']);
+        if ($target === ImageFormat::Png) {
+            return $source !== ImageFormat::Png || self::hasFunctions(['imagecolorsforindex', 'imagecolorset']);
         }
 
         return self::hasFunctions([
@@ -60,15 +60,14 @@ final class GdCapabilities
         ]);
     }
 
-    private static function formatFlag(string $mime): int
+    private static function formatFlag(ImageFormat $mime): int
     {
         return match ($mime) {
-            'image/jpeg' => IMG_JPG,
-            'image/png' => IMG_PNG,
-            'image/webp' => IMG_WEBP,
-            'image/avif' => defined('IMG_AVIF') ? IMG_AVIF : 0,
-            'image/bmp' => IMG_BMP,
-            default => 0,
+            ImageFormat::Jpeg => IMG_JPG,
+            ImageFormat::Png => IMG_PNG,
+            ImageFormat::Webp => IMG_WEBP,
+            ImageFormat::Avif => defined('IMG_AVIF') ? IMG_AVIF : 0,
+            ImageFormat::Bmp => IMG_BMP,
         };
     }
 

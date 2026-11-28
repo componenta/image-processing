@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Componenta\Image\Processing;
 
+use Componenta\Image\Processing\Internal\ImageFormat;
 use InvalidArgumentException;
 
 /** Encoding settings and the source-format allowlist. */
@@ -23,7 +24,7 @@ final readonly class ImageProcessingOptions
         public int $quality,
         public ?int $avifSpeed = null,
     ) {
-        if (!in_array($targetMimeType, ['image/jpeg', 'image/png', 'image/webp', 'image/avif'], true)) {
+        if (!(ImageFormat::tryFrom($targetMimeType)?->canEncode() ?? false)) {
             throw new InvalidArgumentException('Unsupported target image format.');
         }
         if ($allowedSourceMimeTypes === [] || !array_is_list($allowedSourceMimeTypes)) {
@@ -31,7 +32,7 @@ final readonly class ImageProcessingOptions
         }
         $snapshot = [];
         foreach ($allowedSourceMimeTypes as $mime) {
-            if (!is_string($mime) || !in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/avif', 'image/bmp'], true)) {
+            if (!is_string($mime) || ImageFormat::tryFrom($mime) === null) {
                 throw new InvalidArgumentException('Unsupported source image format.');
             }
             // Detach reference slots held by the caller.
