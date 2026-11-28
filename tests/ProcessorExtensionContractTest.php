@@ -13,11 +13,12 @@ use Componenta\Image\Processing\ImageProcessorInterface;
 /** A deliberately synthetic test format; not a real TIFF/JPEG XL implementation. */
 final readonly class TestRasterEncoding implements ImageEncodingOptionsInterface
 {
-    public string $targetMimeType {
-        get => 'image/vnd.example.raster-b';
-    }
+    public string $targetMimeType;
 
-    public function __construct(public int $marker = 1) {}
+    public function __construct(public int $marker = 1)
+    {
+        $this->targetMimeType = 'image/vnd.example.raster-b';
+    }
 }
 
 final class TestRasterFailure extends RuntimeException implements ImageProcessingExceptionInterface {}
