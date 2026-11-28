@@ -22,16 +22,19 @@ final class GdProcessor
     {
         $source = MimeTypeAliases::normalize($source);
 
-        return in_array($source, $allowed, true)
+        $encoder = match ($target) {
+            'image/jpeg' => 'imagejpeg',
+            'image/png' => 'imagepng',
+            'image/webp' => 'imagewebp',
+            'image/avif' => 'imageavif',
+            default => null,
+        };
+
+        return $encoder !== null
+            && in_array($source, $allowed, true)
             && self::available($source)
             && self::available($target)
-            && function_exists(match ($target) {
-                'image/jpeg' => 'imagejpeg',
-                'image/png' => 'imagepng',
-                'image/webp' => 'imagewebp',
-                'image/avif' => 'imageavif',
-                default => 'image_codec_not_supported',
-            });
+            && function_exists($encoder);
     }
 
     /**

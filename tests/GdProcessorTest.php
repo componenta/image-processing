@@ -101,3 +101,13 @@ test('rejects invalid settings and limits', function (): void {
     expect(fn() => new ImageProcessingOptions('image/png', ['image/gif'], 6))->toThrow(InvalidArgumentException::class);
     expect(fn() => new ImageProcessingLimits(maxPixels: 0))->toThrow(InvalidArgumentException::class);
 });
+
+test('detaches allowed source MIME type references from the caller', function (): void {
+    $mime = 'image/png';
+    $allowed = [&$mime];
+    $options = new ImageProcessingOptions('image/jpeg', $allowed, 82);
+    $mime = 'image/gif';
+    expect($options->allowedSourceMimeTypes)->toBe(['image/png']);
+    expect(fn() => new ImageProcessingOptions('image/jpeg', ['bad' => 'image/png'], 82))->toThrow(InvalidArgumentException::class);
+    expect(fn() => new ImageProcessingOptions('image/jpeg', [42], 82))->toThrow(InvalidArgumentException::class);
+});
