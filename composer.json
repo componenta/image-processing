@@ -7,8 +7,16 @@
         "php": "^8.4"
     },
     "require-dev": {
+        "componenta/mime-type": "^1.0",
+        "componenta/mimetype-detector": "^3.0",
+        "componenta/stream-reader": "^1.0",
         "pestphp/pest": "^4.0",
         "phpstan/phpstan": "^2.1"
+    },
+    "suggest": {
+        "componenta/mime-type": "Supplies MIME values for image facades.",
+        "componenta/mimetype-detector": "Supplies the MIME catalog for image facades.",
+        "componenta/stream-reader": "Supplies bounded PSR-7 reading for image facades."
     },
     "autoload": {
         "psr-4": {
