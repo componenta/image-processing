@@ -8,16 +8,20 @@ use Componenta\Image\Processing\Exception\ImageProcessingException;
 use Componenta\Image\Processing\Exception\ImageProcessingExceptionInterface;
 
 /** Runs an image processor with the format and output checks used by image facades. */
-final readonly class ImageProcessorRunner
+final class ImageProcessorRunner
 {
-    public function __construct(private ImageProcessorInterface $processor) {}
+    private function __construct() {}
 
     /** @param list<string> $allowedSourceMimeTypes */
-    public function supports(string $sourceMimeType, array $allowedSourceMimeTypes, string $targetMimeType): bool
-    {
+    public static function supports(
+        ImageProcessorInterface $processor,
+        string $sourceMimeType,
+        array $allowedSourceMimeTypes,
+        string $targetMimeType,
+    ): bool {
         $sourceMimeType = MimeTypeAliases::normalize($sourceMimeType);
         return in_array($sourceMimeType, $allowedSourceMimeTypes, true)
-            && $this->processor->supports($sourceMimeType, $targetMimeType);
+            && $processor->supports($sourceMimeType, $targetMimeType);
     }
 
     /**
@@ -25,10 +29,14 @@ final readonly class ImageProcessorRunner
      *
      * @throws ImageProcessingException A previous exception identifies the original expected processor failure.
      */
-    public function process(string $raw, ImageProcessingOptions $options, ImageProcessingLimits $limits): string
-    {
+    public static function process(
+        ImageProcessorInterface $processor,
+        string $raw,
+        ImageProcessingOptions $options,
+        ImageProcessingLimits $limits,
+    ): string {
         try {
-            $encoded = $this->processor->process($raw, $options, $limits);
+            $encoded = $processor->process($raw, $options, $limits);
         } catch (ImageProcessingExceptionInterface $error) {
             throw new ImageProcessingException($error->getMessage(), previous: $error);
         }

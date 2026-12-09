@@ -17,7 +17,7 @@ PHP 8.4 or newer.
 
 ### ImageProcessorRunner
 
-Facades can use this helper to check normalized source MIME types against an allowlist and process bytes with an injected engine. Processing forwards the supplied options and limits and rejects empty or oversized output. An ImageProcessingException keeps the original expected processor failure as its previous exception when the engine supplied one.
+Facades can use the static helper to check normalized source MIME types against an allowlist and process bytes with an injected engine. Processing forwards the supplied options and limits and rejects empty or oversized output. An ImageProcessingException keeps the original expected processor failure as its previous exception when the engine supplied one.
 
 ### ImageProcessingOptions
 
