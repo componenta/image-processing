@@ -15,6 +15,10 @@ PHP 8.4 or newer.
 - `supports(string $sourceMimeType, string $targetMimeType): bool` — runtime availability of a concrete format pair without reading image bytes. It does not validate the bytes or optional settings.
 - `process(string $raw, ImageProcessingOptions $options, ImageProcessingLimits $limits = new ImageProcessingLimits()): string` — verifies the input, source policy, native support and limits, applies orientation and requested geometry, and returns complete, nonempty bytes in the requested format. Expected failures implement `Exception\ImageProcessingExceptionInterface`. An implementation must reject unsupported options, not silently ignore them. Do not expose native handles or modify caller-owned state.
 
+### ImageProcessorRunner
+
+Facades can use this helper to check normalized source MIME types against an allowlist and process bytes with an injected engine. Processing forwards the supplied options and limits and rejects empty or oversized output. An ImageProcessingException keeps the original expected processor failure as its previous exception when the engine supplied one.
+
 ### ImageProcessingOptions
 
 `new ImageProcessingOptions(string|ImageEncodingOptionsInterface $encoding, array $allowedSourceMimeTypes, ?ImageGeometryOptions $geometry = null)`.
