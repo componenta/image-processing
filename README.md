@@ -29,6 +29,13 @@ The first argument is a canonical concrete target MIME type (engine defaults), o
 
 Read-only string property `targetMimeType`. Implementations must keep their target and settings stable for their lifetime. A processor verifies whether it understands the options.
 
+### ImageEncodingValidator
+
+`ImageEncodingValidator::firstError($quality, $compressionLevel, $avifSpeed, $encodingOptions)`
+returns the first diagnostic or `null`. It checks explicit options against convenience settings,
+then quality (0–100), PNG level (0–9), AVIF speed (0–10), and finally conflicts between
+PNG and lossy settings. The calling facade chooses its exception type. This check needs no GD.
+
 ### Geometry
 
 `ImageGeometryOptions(?ImageCrop $crop = null, ?ImageResize $resize = null)` requires at least one operation. Crop is applied after orientation and before resize. Crop coordinates must be within the oriented image.
