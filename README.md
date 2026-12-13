@@ -36,6 +36,12 @@ returns the first diagnostic or `null`. It checks explicit options against conve
 then quality (0–100), PNG level (0–9), AVIF speed (0–10), and finally conflicts between
 PNG and lossy settings. The calling facade chooses its exception type. This check needs no GD.
 
+`defaultError($targetMimeType, $value)` checks the default quality for JPEG, WebP and AVIF
+or the default PNG compression level. After `firstError()`, call
+`targetError($targetMimeType, $quality, $compressionLevel, $avifSpeed)` to check which
+settings the target accepts. Both methods expect canonical MIME types and return `null`
+for other formats. Custom codecs validate their own options.
+
 ### Geometry
 
 `ImageGeometryOptions(?ImageCrop $crop = null, ?ImageResize $resize = null)` requires at least one operation. Crop is applied after orientation and before resize. Crop coordinates must be within the oriented image.

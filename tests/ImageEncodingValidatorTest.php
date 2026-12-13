@@ -46,3 +46,38 @@ test('the inclusive bounds and compatible settings need no engine', function ():
         ->and(ImageEncodingValidator::firstError(compressionLevel: 0))->toBeNull()
         ->and(ImageEncodingValidator::firstError(compressionLevel: 9))->toBeNull();
 });
+
+test('default settings use the target format range and configuration diagnostics', function (): void {
+    foreach (['image/jpeg', 'image/webp', 'image/avif'] as $target) {
+        expect(ImageEncodingValidator::defaultError($target, 0))->toBeNull()
+            ->and(ImageEncodingValidator::defaultError($target, 100))->toBeNull()
+            ->and(ImageEncodingValidator::defaultError($target, -1))->toBe('Default quality must be between 0 and 100, -1 given.')
+            ->and(ImageEncodingValidator::defaultError($target, 101))->toBe('Default quality must be between 0 and 100, 101 given.');
+    }
+
+    $message = 'PNG compression level must be between 0 and 9.';
+    expect(ImageEncodingValidator::defaultError('image/png', 0))->toBeNull()
+        ->and(ImageEncodingValidator::defaultError('image/png', 9))->toBeNull()
+        ->and(ImageEncodingValidator::defaultError('image/png', -1))->toBe($message)
+        ->and(ImageEncodingValidator::defaultError('image/png', 10))->toBe($message)
+        ->and(ImageEncodingValidator::defaultError('image/x-custom', 101))->toBeNull();
+});
+
+test('target checks distinguish zero from an omitted setting for each built-in codec', function (): void {
+    $png = 'PNG supports compressionLevel, not quality or avifSpeed.';
+    $unsupported = 'Options are not supported by this image codec.';
+
+    foreach (['image/jpeg', 'image/webp'] as $target) {
+        expect(ImageEncodingValidator::targetError($target))->toBeNull()
+            ->and(ImageEncodingValidator::targetError($target, quality: 0))->toBeNull()
+            ->and(ImageEncodingValidator::targetError($target, compressionLevel: 0))->toBe($unsupported)
+            ->and(ImageEncodingValidator::targetError($target, avifSpeed: 0))->toBe($unsupported);
+    }
+
+    expect(ImageEncodingValidator::targetError('image/png', compressionLevel: 0))->toBeNull()
+        ->and(ImageEncodingValidator::targetError('image/png', quality: 0))->toBe($png)
+        ->and(ImageEncodingValidator::targetError('image/png', avifSpeed: 0))->toBe($png)
+        ->and(ImageEncodingValidator::targetError('image/avif', quality: 0, avifSpeed: 0))->toBeNull()
+        ->and(ImageEncodingValidator::targetError('image/avif', compressionLevel: 0))->toBe($unsupported)
+        ->and(ImageEncodingValidator::targetError('image/x-custom', avifSpeed: 0))->toBeNull();
+});
