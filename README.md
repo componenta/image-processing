@@ -81,3 +81,5 @@ The example describes the contract, not bundled support for JPEG XL or TIFF. See
 ## Development
 
 `composer check` runs Pest and PHPStan on PHP 8.4/8.5. The contract suite runs without GD and EXIF.
+
+Image Compressor and Image Converter share the tools under `benchmarks`. `check-rss.php` compares runtime and peak memory with reference samples. `check-worker-memory.php` compares worker memory growth against a native GD run. Both exit with 0 for a pass, 1 for a regression and 2 for invalid input. The tools are outside the library autoloader.
